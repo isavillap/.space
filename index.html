@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>.space greenhouse</title>
+<meta name="claude:search" content="An artist's portfolio you walk through as a 3D greenhouse. Every plant is made of ASCII characters, and paintings, textiles and sculpture stand in the soil beds or hang from the roof. Visitors scroll to walk, open a work to read about it, click the soil to plant something, or switch the whole view to ASCII. At the far end is an aquarium with a globe that opens photos by country. Pale mint daylight, dark green steel, camellia red. Also: virtual gallery, glasshouse, conservatory.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caesar+Dressing&display=swap">
+<style>
+:root{color-scheme:light;--glass:#eaf6ea;--ink:#0b2a1c;--leaf:#1f6b41;--mint:#a9dfc0;--red:#c81e1e;--soil:#17261c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#d6ecdc;color:var(--ink);font:16px/1.55 Helvetica,"Helvetica Neue",Arial,sans-serif;overflow:hidden}
+h1,h2{font-family:"Caesar Dressing",Helvetica,Arial,sans-serif;font-weight:400;line-height:1.02;margin:0;text-wrap:balance}
+p{margin:0}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-underline-offset:3px}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;margin:0}
+:where(#panel,#view):focus{outline:none}
+:focus-visible:not(#panel):not(#view){outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view.hit{cursor:pointer}#view.plant{cursor:cell}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#d6ecdc;color:var(--leaf);transition:opacity .9s;z-index:3;pointer-events:none}
+#load pre{font-size:clamp(9px,1.5vw,15px);line-height:1.15;font-weight:700}
+#load.off{opacity:0}
+</style>
+<canvas id="view" tabindex="0" aria-label="A walkable greenhouse. Use the arrow keys to walk from work to work, or open Works for a list."></canvas>
+<div id="load" aria-hidden="true"><pre>
+                 _.-'''''-._
+             _.-'  |  |  |  '-._
+         _.-'  |   |  |  |   |  '-._
+      .-'  |   |   |  |  |   |   |  '-.
+     /_____|___|___|__|__|___|___|_____\
+     |  \|/   |    @     |  \\|//  |   |
+     | --*--  |  \ | /   |   \|/   | ~}|
+     |  /|\   | --\|/--  |  --*--  |{~ |
+     |   |    |    |     |    |    | ~}|
+  ,;.|_,;|;.,_|_.;,|,;._ |_,;.|.;,_|{~_|.;,</pre></div>
+
+<style>
+header{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:20px clamp(16px,2.4vw,32px);pointer-events:none}
+header>*{pointer-events:auto}
+#brand{font:400 24px/44px "Caesar Dressing",sans-serif;background:var(--glass);padding:0 14px}
+nav{display:flex;background:var(--glass)}
+nav button{height:44px;padding:0 14px;font-size:15px;font-weight:700;position:relative}
+nav button[aria-current]::after{content:"~~~~~~~~~~~~~~~~";position:absolute;left:14px;right:14px;bottom:-1px;height:14px;overflow:hidden;font:bold 13px/14px Helvetica,Arial,sans-serif;color:var(--red)}
+nav button:hover{background:var(--mint)}
+</style>
+<header>
+  <button id="brand" type="button">isa.vill</button>
+  <nav aria-label="Menu">
+    <button type="button" data-go="home" aria-current="page">Greenhouse</button>
+    <button type="button" data-go="works">Works</button>
+    <button type="button" data-go="world">World</button>
+    <button type="button" data-go="about">About</button>
+    <button type="button" data-go="contact">Contact</button>
+  </nav>
+</header>
+
+<style>
+#card{position:fixed;z-index:4;left:clamp(16px,2.4vw,32px);bottom:clamp(16px,2.4vw,32px);width:min(430px,calc(100vw - 32px));background:var(--glass);padding:22px 22px 20px;transition:opacity .4s}
+#card h1{font-size:52px;margin-bottom:8px}
+#card .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;background:var(--red);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;text-decoration:none}
+.btn:hover{background:#a51515}.btn.alt{background:var(--mint);color:var(--ink)}.btn.alt:hover{background:#8fd0aa}
+#card .sub{color:#2c5240;font-size:15px}
+#card h2{font-size:34px;margin-bottom:4px}
+.gone{opacity:0;pointer-events:none;visibility:hidden}
+#plan{position:fixed;z-index:4;right:clamp(16px,2.4vw,32px);bottom:clamp(16px,2.4vw,32px);background:var(--ink);color:#9fd9b6;padding:12px 14px 6px;transition:opacity .4s}
+#map{display:block;width:336px;height:auto;overflow:visible}
+#map .bed{fill:#1d5a3d}#map .wall{fill:none;stroke:#eaf6ea;stroke-width:.45}#map .gate{stroke:#eaf6ea;stroke-width:.7;stroke-linecap:round}
+#map .way{fill:none;stroke:#9fd9b6;stroke-width:.22;stroke-dasharray:.7 .7}
+#map [data-stop]{cursor:pointer;outline:none}#map .dot{fill:#eaf6ea}#map .tank{fill:#14506b;stroke:#7fd0ee;stroke-width:2.2}#map .globe{fill:#eaf6ea}#map .hitbox{fill:transparent}
+#map [data-stop]:hover .dot,#map [data-stop]:focus-visible .dot{fill:#d9ff7a}#map .on .dot{fill:#ff4b43}
+#map .you{fill:#d9ff7a;stroke:var(--ink);stroke-width:.3}
+#plan .row{display:flex;justify-content:space-between;gap:6px}
+#plan .row button{height:44px;padding:0 4px;font-size:14px;font-weight:700;color:#eaf6ea}
+#plan .row button:hover{text-decoration:underline}
+#hint{position:fixed;z-index:4;left:50%;top:80px;transform:translateX(-50%);background:var(--ink);color:#eaf6ea;padding:8px 14px;font-size:14px;transition:opacity .5s;width:max-content;max-width:calc(100vw - 32px)}
+@media(max-width:760px){
+  nav button{padding:0 9px;font-size:14px}#brand{font-size:19px;padding:0 9px}header{padding-top:12px;gap:8px}
+  @media(max-width:560px){header{flex-direction:column;gap:6px}nav{width:100%;justify-content:space-between}#hint{top:120px!important}}
+  #card{bottom:68px;padding:16px;width:min(360px,calc(100vw - 32px))}#card h1{font-size:40px}#card h2{font-size:28px}
+  #plan{left:16px;right:16px;bottom:12px;padding:0 10px}#map{display:none}#hint{top:66px}
+}
+@media(max-width:400px){nav button{padding:0 7px;font-size:13px}}
+</style>
+<section id="card" aria-live="polite"></section>
+<aside id="plan" aria-label="Plan of the greenhouse">
+  <svg id="map" viewBox="-.6 -.6 97.4 14.4" role="group" aria-label="Floor plan"></svg>
+  <div class="row"><button type="button" id="prev">Previous</button><button type="button" id="mode" aria-pressed="false">See it all in ASCII</button><button type="button" id="next">Next</button></div>
+</aside>
+<div id="hint" class="gone" role="status"></div>
+
+<style>
+#panel{position:fixed;z-index:6;top:0;right:0;bottom:0;width:min(620px,50vw);background:var(--glass);overflow-y:auto;overscroll-behavior:contain;padding:76px clamp(18px,3vw,44px) 40px;transition:transform .7s cubic-bezier(.22,1,.36,1),visibility 0s}
+#panel.shut{transform:translateX(100%);visibility:hidden;transition:transform .5s cubic-bezier(.6,0,.2,1),visibility 0s .5s}
+#close{position:fixed;z-index:7;top:20px;right:clamp(18px,3vw,44px);height:44px;padding:0 16px;background:var(--ink);color:#fff;font-size:15px;font-weight:700}
+#panel h2{font-size:clamp(36px,4.2vw,54px);margin-bottom:16px}
+#panel p+p{margin-top:14px}
+#panel .text{max-width:62ch}
+#panel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;margin:20px 0;font-size:15px}
+#panel dt{color:#3b6450}#panel dd{margin:0}
+.vine{color:var(--leaf);font-size:14px;line-height:1.1;font-weight:800;overflow:hidden;white-space:pre;margin:22px 0;user-select:none}
+.pic{position:relative;margin-bottom:22px;background:#fff}.pic img{display:block;width:100%;max-height:70vh;object-fit:contain}
+.pic canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f3faf2;transition:opacity 1.1s .35s;pointer-events:none}
+.pic.bloom canvas{opacity:0}.pic.type:hover canvas{opacity:1;transition-delay:0s}.pic.dark canvas{background:#050a07}
+.step{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
+.step button{background:var(--mint);min-height:64px;padding:10px 14px;text-align:left;font-weight:700}.step button:last-child{text-align:right}
+.step button:hover{background:#8fd0aa}.step small{display:block;font-weight:400;font-size:13px}
+.bed{list-style:none;margin:0 0 26px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
+.bed button{text-align:left;width:100%;display:block;font-weight:700;font-size:15px;line-height:1.3}
+.bed img{display:block;width:100%;height:130px;object-fit:contain;object-position:left bottom;margin-bottom:8px}
+.bed button:hover{color:var(--red)}
+.bed small{display:block;font-weight:400;color:#3b6450;font-size:13px}
+#panel h3{font-size:19px;margin:0 0 14px;font-weight:600}
+.mail{font-size:clamp(18px,2vw,23px);font-weight:700;overflow-wrap:anywhere;margin:18px 0 14px}
+@media(max-width:900px){#panel{width:100%;padding-top:80px}}
+#find{height:44px;width:100%;border:0;background:#fff;color:var(--ink);font:16px Helvetica,Arial,sans-serif;padding:0 12px;margin-top:14px}
+#tip{position:fixed;z-index:4;pointer-events:none;background:var(--ink);color:#fff;padding:7px 11px;font-size:14px;font-weight:700;transform:translate(14px,-120%);white-space:nowrap}
+.shots{columns:2;column-gap:12px;margin:18px 0}.shots figure{margin:0 0 14px;break-inside:avoid;position:relative}
+.shots img{display:block;width:100%;height:auto;background:var(--mint);cursor:zoom-in}
+.shots figcaption{font-size:14px;padding-top:5px}.shots input{width:100%;border:0;border-bottom:1px solid #9cc7ae;background:none;font:16px Helvetica,Arial,sans-serif;color:var(--ink);height:44px}
+.shots .del{position:absolute;top:0;right:0;height:44px;padding:0 12px;background:var(--ink);color:#fff;font-size:14px}
+.shots .del.sure{background:var(--red)}
+label.btn{cursor:pointer}label.btn:focus-within{outline:3px solid var(--ink);outline-offset:2px}label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.note{font-size:14px;color:#2c5240;margin-top:10px!important}
+#big{position:fixed;inset:0;z-index:9;background:rgba(3,17,15,.94);display:grid;grid-template-rows:minmax(0,1fr) auto;padding:16px;cursor:zoom-out}#big[hidden]{display:none}
+#big img{max-width:100%;max-height:100%;margin:auto;object-fit:contain}#big p{color:#eaf6ea;text-align:center;padding-top:10px;min-height:34px}
+@media(max-width:480px){.shots{columns:1}}
+body.flat{overflow:auto}body.flat #plan,body.flat #card{display:none}
+</style>
+<button id="close" type="button" class="gone">Close</button>
+<div id="tip" hidden></div><div id="big" role="dialog" aria-label="Picture" tabindex="-1" hidden><img alt=""><p></p></div><datalist id="lands"></datalist>
+<main id="panel" class="shut" tabindex="-1" aria-label="Details"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+/* ================= THE WORKS: edit words here ================= */
+const NOBODY = `nobody new s.s. (ongoing)
+
+Dragons are a deeply rooted motif across cultures, carrying centuries of myth, power, and survival. This current trio of works depicts Quetzalcoatl (the Feathered Serpent) and Qinglong (the Azure Dragon). Through them, I’m exploring what happens when two people from opposite worlds recognize their own heavy histories in one another—and realize that no matter how far you travel, there is no one else who speaks your exact language.
+
+Rendered in watercolor, gouache, and colored pencil, sharp Mesoamerican step-frets lock against fluid eastern currents, while deep blaugrana reds and bruised violets bleed into emerald scales.`;
+// house = which heading it is listed under on the Works page (see HOUSES below). hang: a cut-out that hangs from the roof. w = width in metres
+const WORKS = [
+ {id:'san',title:'SAN',year:'2026',made:'San José, Costa Rica',mat:'Watercolor, colored pencils, pencil lead',text:NOBODY,ar:1024/670,w:3.1,house:0},
+ {id:'s',title:'S',year:'2026',mat:'Watercolor, gouache, and colored pencil',text:NOBODY,ar:1400/987,w:3,house:0},
+ {id:'sa',title:'SA',year:'2026',made:'San José, Costa Rica',mat:'Watercolor and colored pencil',text:NOBODY,ar:1400/989,w:3,house:0},
+ {id:'one-black-square',title:'One Black Square',year:'2024',made:'Shanghai, China',size:'46 × 46 cm',text:'This artwork was the product of an assignment for a communications class where we should create an artwork by using a 5cm by 5cm black paper square.',ar:1332/1038,w:2.8,house:2},
+ {id:'open-entrance',title:'Open Entrance',year:'2022',mat:'Colored pencil, ink pens',text:'Made during the same era as the earth vs. self collection which evoked a lot of feelings of environmental health and mental health awareness.',ar:1400/972,w:3,house:1},
+ {id:'plastic-blanket',title:'Plastic Blanket',year:'2022',made:'San José, Costa Rica',mat:'Plastic bags',kind:'Crochet',cls:'IB Art SL',ar:.8,w:2.3,hang:1,house:1},
+ {id:'control',title:'Control',year:'2022',made:'San José, Costa Rica',cls:'IB Art HL',ar:1.4,w:3.3,hang:1,house:1,text:`As an 18yo there are many things in my life I don’t have control over. Yes, I may be a legal adult, but that doesn’t necessarily mean that I can move on and live my adult life. I live with my mom, who drives me to school every day because I don’t have a car or a license, I have no control over what I can do outside of school because it revolves around my family’s schedule, and most importantly I have yet to control any of my own banking (which I should probably learn to do since I’m 18). The point is, there are little to no things that I can control in my life because as human beings we are constantly changing, evolving, and moving.
+
+We can also see this in the real world. There are very few things that I can control with my actions. For example: global warming. I may do everything in my power to prevent global warming such as convincing my family to buy less plastic products and perhaps a meatless Monday but at the end of the day I have little to no control over those things because I’m not an independent individual. Even if I did have control over those things, I would be putting things I consider self care and mental health at the bottom of my priority list because believe it or not it’s difficult to live sustainably.
+
+Out of the very, very few things I can control are my thoughts, my actions, and my reactivity to the world. Even though sometimes my thoughts seem irrational or annoying they are what allow me to explore my own free will and think whatever I want to think. Even though my life may be a mess both physically and mentally, out of control some might say, I’m still able to put the pieces together little by little and despite its messiness it still looks beautiful and can be appreciated.
+
+This is what “control” is about. It represents my life and the world as we know it and how I’ve been able to manipulate the fabrics I’ve been given to make something someone else can appreciate.`},
+ {id:'fossils',title:'Fossils',year:'2022',made:'San José, Costa Rica',mat:'Plastic bags and acrylic',cls:'IB Art SL',ar:1344/870,w:3,house:1,text:'Fossil fuels are nonrenewable energy sources that emit CO2 into the environment. The excessive amount of CO2 can be caused by the production of soft plastics, such as plastic grocery bags. This artwork represents the gloomy, sometimes beautiful, impact of the creation of disposable plastics: a dark uncertainty that can be seen through different environmental crises such as CO2 pollution and ocean oil spills.'},
+ {id:'inner-demons',title:'Inner Demons',year:'2022',made:'San José, Costa Rica',mat:'Cardboard (recycled antidepressant boxes)',ar:.7,w:2.3,hang:1,house:1},
+ {id:'tsubaki',title:'Tsubaki (camellia japonica)',year:'2024',made:'San José, Costa Rica',mat:'Recycled plastic, wood, packing peanuts, and acrylic paint',cls:'IB Art SL',ar:889/976,w:2.2,house:1,text:'The Tsubaki flower symbolizes: death, beauty, humility, discretion, and perfect love also used to represent nobility. This sculpture is an abstract depiction of the flower linking my struggle with mental health with the beauty in nature that helps me cope with conflicts within my personal life, showcasing my love for Asian culture.'},
+ {id:'abyss',title:'Abyss',year:'2024',made:'San José, Costa Rica',mat:'Acrylic, lead, antidepressant boxes',ar:1,w:2.6,hang:1,house:1,text:'An addition to the collection post 2 years in college. This was the first piece I had time to work on since I started university and it reflected a lot of the emotions from my first collection which is why it seemed fitting to include it as an addition.'},
+ {id:'earth-vs-self',title:'Earth vs Self Exhibition',year:'2022',made:'San José, Costa Rica',cls:'IB Art SL',ar:1168/850,w:2.9,last:1,house:1,text:`Curatorial Rationale: Mental and environmental awareness compose the theme of my artworks. My thread, earth vs self, has the purpose to illustrate the fusion of environmental, somewhat political, and fearful issues in society with the personal conflict of self care or self love. Since the pandemic, I’ve severely suffered with mental health issues which shaped this body of work. Between what’s going on in the world and what’s going on in my mind it is difficult to find moments of peace, silence, and complete stillness.
+
+The pieces within this exhibition were made when I was able to escape the noise of my brain and the world as a form of self expression. I want my viewer to feel or at the very least understand what a moment of time of escape to me feels like within the chaotic world we live in, demonstrating how mental issues and world issues collide creating mental health awareness and environmental awareness. I hope to achieve this by the use of my unconventional materials, such as antidepressant boxes, and applying meticulous techniques to their use such as mosaic cardboard in ‘Inner Demons’.
+
+I hope to show people that not being happy 100% of the time is ok, but because we need to practice self care doesn’t mean we should stop caring about the environment around us. My works are made with recycled materials illustrating a full spectrum of vibrant colors found in nature, made with techniques encouraging mindfulness such as: mosaic and sewing. I’ve chosen materials such as plastic bags and fabric scraps because they challenged me to come up with creative ideas on how to reuse them.
+
+The exhibition is composed of textural, 3D, artworks such as tapestries made from recyclable materials and a sculpture. Recycled fabrics, crayon wax, recycled plastic, wire, and medicine boxes are just some of the materials I’ve used for my artworks. One of my pieces, Plastic Blanket, is a tapestry composed of crochet plastic bags which create a lot of texture. In this work, the plastic bags represent the disposability of our lives, emphasizing the idea that disposable materials can be reused taking one step forward to progress.
+
+Within my exhibition I’ve placed some artworks floating over one another to draw the viewer’s eye up and down. I will not emphasize any artwork as a focal point since I want the viewer to reach their own conclusions on the artworks.`}
+];
+const HOUSES = ['nobody new s.s.','earth vs. self','Class assignment, Shanghai'];
+const MAIL = 'isavillaperdue@gmail.com';
+const src = w => `img/${w.id}.webp`;
+
+let place = 'home', LANDS = [], PHOTOS = [], store = null, assetsApi = null;
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(pointer:coarse)').matches;
+const N = WORKS.length;
+let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, RR = (a, b) => a + (b - a) * R(), pick = a => a[Math.floor(R() * a.length)];
+const vine = () => { let s = ''; while (s.length < 90) s += pick(['~~{@', '~}~', '-,-\'', '~~*~', '-{~', '~~;~', '}@~', '\'-.']); return `<div class="vine mono" aria-hidden="true">${esc(s)}</div>`; };
+
+/* ---------- a picture typed out in characters ---------- */
+const RAMP = " .,:;~+=o*xk#%@";
+function typed(img, cols, dark) {
+  const ar = img.naturalWidth / img.naturalHeight, rows = Math.max(4, Math.round(cols / ar * .56)), s = document.createElement('canvas');
+  s.width = cols; s.height = rows; const x = s.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0, cols, rows);
+  const d = x.getImageData(0, 0, cols, rows).data, c = document.createElement('canvas'), cw = 12, ch = cw / .56; c.width = cols * cw; c.height = rows * ch;
+  const g = c.getContext('2d'); g.font = `bold ${cw * 1.3}px Helvetica,Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const k = (j * cols + i) * 4, a = d[k + 3] / 255; if (a < .3) continue;
+    const l = (d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11) / 255, v = dark ? l * 1.5 : 1.12 - l; const ch0 = RAMP[Math.min(14, Math.max(0, Math.round(v * 14)))];
+    const m = dark ? 1.25 : .8; g.fillStyle = `rgb(${d[k] * m},${d[k + 1] * m},${d[k + 2] * m})`; g.fillText(ch0, (i + .5) * cw, (j + .5) * ch);
+  }
+  return c;
+}
+function bloom(box, dark) {
+  const im = box.querySelector('img'), go = () => { try { const c = typed(im, 84, dark); c.setAttribute('aria-hidden', 'true'); box.append(c); void c.offsetWidth; box.classList.add('bloom'); } catch (e) {} };
+  im.complete && im.naturalWidth ? go() : im.addEventListener('load', go, {once: true});
+}
+
+/* ---------- panels ---------- */
+const panel = $('#panel'), closeB = $('#close'); let open = null, world = null, back = null;
+const paras = t => (t || '').split(/\n\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+const views = {
+  works: () => `<h2>Works</h2>${HOUSES.map((h, k) => `<h3>${esc(h)}</h3><ul class="bed">${WORKS.map((w, i) => w.house === k ? `<li><button type="button" data-work="${i}"><img src="${src(w)}" alt="">${esc(w.title)}<small>${w.year}</small></button></li>` : '').join('')}</ul>`).join(vine())}`,
+  about: () => `<h2>About</h2><div class="pic type dark"><img src="img/portrait.webp" alt="Isabel Villalobos at night, resting on a wing of white feathers"></div>
+   <div class="text"><p>I’m Isabel Villalobos, a multidisciplinary artist and designer shaped by life across Costa Rica, Shanghai, New York, and Miami. With a background in interactive media and engineering, my work lives at the intersection of tactile, analog craft and cross-cultural storytelling.</p>
+   <p>Whether I’m working with watercolor and colored pencil on paper or experimenting with mixed media and digital installations, I use art to translate personal memory, displacement, and emotional weight into visual mythology. Living between continents has taught me how deeply our geographies shape the way we love, grieve, and survive and my practice is an ongoing archive of the spaces where different worlds collide.</p></div>
+   <dl><dt>Based in</dt><dd>Miami, New York, 上海</dd><dt>Languages</dt><dd>English, Spanish, Chinese</dd></dl>${vine()}`,
+  world: () => `<h2>World</h2><div class="text"><p>Pick a country to see the pictures I’ve taken there.</p></div>${finder()}<ul class="bed" style="margin-top:22px">${[...new Set(PHOTOS.map(p => p.country))].sort().map(c => `<li><button type="button" data-land="${esc(c)}">${esc(c)}<small>${many(c)}</small></button></li>`).join('')}</ul>`,
+  country: c => `<h2>${esc(c)}</h2><p id="none"></p><div class="shots"></div><div id="adder" hidden><label class="btn">Add pictures<input id="up" type="file" accept="image/*" multiple></label><p class="note" id="upnote">Only you, and anyone you allow to edit this page, can see this button. Pictures are resized and their location data is removed.</p></div>${vine()}`,
+  contact: () => `<h2>Contact</h2><div class="text"><p>Want to see my private collection? Want to feature my art in your gallery?</p></div><p class="mail">${MAIL}</p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="copy">Copy email address</button><a class="btn alt" href="https://www.linkedin.com/in/isavill" target="_blank" rel="noopener">LinkedIn</a></div>${vine()}`,
+  work: i => { const w = WORKS[i], f = [['Year', w.year], ['Technique', w.kind], ['Materials', w.mat], ['Size', w.size], ['Made in', w.made], ['Class', w.cls]].filter(x => x[1]);
+   return `<div class="pic" ${w.hang ? 'style="background:none"' : ''}><img src="${src(w)}" alt="${esc(w.title)}"></div><h2>${esc(w.title)}</h2><dl>${f.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="text">${paras(w.text)}</div>${vine()}
+   <div class="step"><button type="button" data-work="${(i + N - 1) % N}"><small>Previous</small>${esc(WORKS[(i + N - 1) % N].title)}</button><button type="button" data-work="${(i + 1) % N}"><small>Next</small>${esc(WORKS[(i + 1) % N].title)}</button></div>`; }
+};
+function show(name, i) {
+  if (!open) back = document.activeElement;
+  open = name; panel.innerHTML = views[name](i); panel.scrollTop = 0; panel.classList.remove('shut'); closeB.classList.remove('gone');
+  $('#plan').classList.add('gone'); $('#card').classList.add('gone');
+  document.querySelectorAll('nav button').forEach(b => b.dataset.go === ({work: 'works', country: 'world'}[name] || name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  land = name === 'country' ? i : null; if (land) shots(); if (world && world.pickLand) world.pickLand(land);
+  const pic = panel.querySelector('.pic'); if (pic) bloom(pic, name === 'about');
+  if (world) name === 'work' ? world.focus(i) : world.release(true);
+  panel.focus({preventScroll: true});
+}
+function hide() {
+  if (!open || !world) return; open = null; land = null; panel.classList.add('shut'); closeB.classList.add('gone'); $('#plan').classList.remove('gone'); $('#card').classList.remove('gone');
+  document.querySelectorAll('nav button').forEach(b => b.dataset.go === place ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  world.pickLand(null); world.release(); if (back && back.isConnected) back.focus({preventScroll: true});
+}
+closeB.onclick = hide;
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-work]'), g = e.target.closest('[data-go]');
+  const l = e.target.closest('[data-land]'), z = e.target.closest('[data-zoom]'); if (z) return world.zoom(+z.dataset.zoom);
+  if (w) show('work', +w.dataset.work);
+  else if (l) show('country', l.dataset.land);
+  else if (g) { const k = g.dataset.go; if (!world || (k !== 'home' && k !== 'world')) show(k); else { if (open) hide(); world.go(k === 'home' ? 0 : 99); } }
+  else if (e.target.id === 'copy') { const b = e.target; navigator.clipboard.writeText(MAIL).then(() => b.textContent = 'Copied', () => b.textContent = 'Select the address above to copy'); }
+});
+$('#brand').onclick = () => { if (!world) return; if (open) hide(); world.go(0); };
+
+/* ---------- WORLD: your pictures, kept with this page, one row each ---------- */
+let land = null;
+const many = c => { const n = PHOTOS.filter(p => p.country === c).length; return n ? n + (n === 1 ? ' picture' : ' pictures') : 'No pictures yet'; };
+const finder = () => `<input id="find" list="lands" placeholder="Find a country" aria-label="Find a country" autocomplete="off">`;
+const url = p => '/_blob/' + encodeURIComponent(p.asset);
+document.addEventListener('input', e => { if (e.target.id !== 'find') return; const v = e.target.value.trim().toLowerCase(), l = LANDS.find(l => l.n.toLowerCase() === v); if (l) { e.target.value = ''; show('country', l.n); } });
+document.addEventListener('keydown', e => { if (e.target.id !== 'find' || e.key !== 'Enter') return; const v = e.target.value.trim().toLowerCase(), l = v && LANDS.find(l => l.n.toLowerCase().startsWith(v)); if (l) { e.target.value = ''; show('country', l.n); } });
+function shots() {
+  const box = panel.querySelector('.shots'); if (!box || !land) return; const list = PHOTOS.filter(p => p.country === land), can = !!(assetsApi && store);
+  $('#none').textContent = list.length ? '' : can ? 'No pictures here yet. Add the first ones below.' : 'No pictures from here yet.'; $('#adder').hidden = !can;
+  const keep = new Set(list.map(p => p.id)); box.querySelectorAll('figure').forEach(f => keep.has(f.dataset.id) || f.remove());
+  for (const p of list) { let f = [...box.children].find(x => x.dataset.id === p.id);
+    if (!f || (can && !f.querySelector('input'))) { const n = document.createElement('figure'); n.dataset.id = p.id; const im = new Image(); im.loading = 'lazy'; if (p.w > 0 && p.h > 0) { im.width = p.w; im.height = p.h; } im.src = url(p); im.alt = p.caption || `Picture from ${land}`; im.tabIndex = 0; im.onclick = () => zoom(p.id); im.onkeydown = e => { if (e.key === 'Enter') zoom(p.id); }; n.append(im); const c = document.createElement('figcaption'); n.append(c);
+      if (can) { const t = document.createElement('input'); t.placeholder = 'Add a caption'; t.setAttribute('aria-label', 'Caption'); t.maxLength = 200; t.onchange = () => store.doc('photos/' + p.id).update({caption: t.value.trim()}).catch(() => say('The caption did not save. Try again.')); c.append(t);
+        const d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = 'Remove'; d.onclick = async () => { if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = 'Remove for good?'; setTimeout(() => { d.classList.remove('sure'); d.textContent = 'Remove'; }, 4000); return; } d.disabled = true; try { await store.doc('photos/' + p.id).delete(); assetsApi.delete(p.asset).catch(() => {}); } catch (_) { d.disabled = false; say('That picture could not be removed. Try again.'); } }; n.append(d); }
+      f ? f.replaceWith(n) : box.append(n); f = n; }
+    const t = f.querySelector('input'); if (t) { if (document.activeElement !== t) t.value = p.caption || ''; } else f.querySelector('figcaption').textContent = p.caption || ''; }
+}
+const say = t => { const n = $('#upnote'); if (n) n.textContent = t; };
+document.addEventListener('change', async e => { if (e.target.id !== 'up') return; const files = [...e.target.files], where = land; e.target.value = ''; let ok = 0, bad = 0;
+  for (const f of files) { say(`Adding ${ok + bad + 1} of ${files.length}…`);
+    try { const b = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close && b.close();
+      const j = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)), a = await assetsApi.upload(j); await store.doc('photos/' + crypto.randomUUID()).set({country: where, asset: a.id, w: c.width, h: c.height, caption: '', at: Date.now()}); ok++; } catch (x) { console.warn(x); bad++; } }
+  say(`${ok} added to ${where}.` + (bad ? ` ${bad} could not be added. If they are HEIC files from an iPhone, export them as JPEG first.` : '')); });
+const big = $('#big'); let bigId = null, bigBack = null;
+function zoom(id) { const p = PHOTOS.find(p => p.id === id); if (!p) return; if (big.hidden) bigBack = document.activeElement; bigId = id; big.querySelector('img').src = url(p); big.querySelector('img').alt = p.caption || ''; big.querySelector('p').textContent = p.caption || p.country; big.hidden = false; big.focus(); }
+const unzoom = () => { big.hidden = true; bigBack && bigBack.focus && bigBack.focus({preventScroll: true}); }; big.onclick = unzoom;
+addEventListener('keydown', e => { if (big.hidden) return; e.stopImmediatePropagation(); const l = PHOTOS.filter(p => p.country === (PHOTOS.find(q => q.id === bigId) || {}).country), i = l.findIndex(p => p.id === bigId); if (e.key === 'Escape' || e.key === 'Enter') unzoom(); else if (e.key === 'ArrowRight') zoom(l[(i + 1) % l.length].id); else if (e.key === 'ArrowLeft') zoom(l[(i + l.length - 1) % l.length].id); }, true);
+(async () => { const c = window.claude; if (!c || !c.use) return;
+  c.use('assets').then(a => { assetsApi = a; shots(); }).catch(() => {});
+  try { store = await c.use('db'); if (!store) return; store.collection('photos').onSnapshot(q => { PHOTOS = q.docs.map(d => ({...d.data(), id: d.id})).filter(p => typeof p.country === 'string' && typeof p.asset === 'string').sort((a, b) => (a.at || 0) - (b.at || 0)); shots(); if (open === 'world') show('world'); world && world.pins && world.pins(); }, e => console.warn(e)); shots(); } catch (e) { console.warn(e); } })();
+
+/* ---------- the title card, and the plan ---------- */
+let cardAt = null;
+function card(i) {
+  if (i === cardAt) return; cardAt = i; const c = $('#card');
+  if (i === N) { c.innerHTML = `<h1>aquarium</h1><p>The pictures I’ve taken live on the globe in here.</p><div class="row"><button class="btn" type="button" data-go="world">Go to the globe</button></div>`; return; }
+  if (i === N + 1) { c.innerHTML = `<h1>world</h1><p>Spin the globe and click a country to see the pictures I’ve taken there.</p>${finder()}<div class="row"><button class="btn" type="button" data-zoom="-.45">Zoom in</button><button class="btn alt" type="button" data-zoom=".45">Zoom out</button></div>`; return; }
+  c.innerHTML = i < 0 ? `<h1>.space</h1><p>a digital space to showcase some of my work as an artist. -by @isa.vill</p><div class="row"><button class="btn" type="button" id="enter">Enter the greenhouse</button></div>`
+    : `<h2>${esc(WORKS[i].title)}</h2><p class="sub">${esc([WORKS[i].kind || WORKS[i].mat, WORKS[i].year].filter(Boolean).join(', '))}</p><div class="row"><button class="btn" type="button" data-work="${i}">View work</button></div>`;
+  const e = $('#enter'); if (e) e.onclick = () => { world.go(1); hint(touch ? 'Swipe to walk. Tap the soil to plant something.' : 'Scroll to walk, drag to look around. Click the soil to plant something.'); };
+}
+let hintT; function hint(t) { const h = $('#hint'); h.textContent = t; h.classList.remove('gone'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.add('gone'), 6500); }
+
+/* =================== THE GREENHOUSE =================== */
+function grow() {
+  const T = THREE, view = $('#view');
+  const ren = new T.WebGLRenderer({canvas: view, antialias: true, powerPreference: 'high-performance'});
+  ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 160), FOG = new T.Color('#d3ebd9');
+  scene.background = new T.Color('#e6f5e8'); scene.fog = new T.FogExp2(FOG, .013);
+  scene.add(new T.HemisphereLight('#f4fff4', '#4d6b52', 2.1));
+  const sun = new T.DirectionalLight('#fff6dd', 3.1); sun.position.set(-17, 26, -14); sun.target.position.set(0, 0, -28); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, {left: -48, right: 48, top: 22, bottom: -22, near: 1, far: 90}); sun.shadow.mapSize.set(touch ? 2048 : 4096, touch ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  sun.shadow.camera.up.set(0, 0, 1); scene.add(sun, sun.target);
+  const HW = 6.6, WALL = 3.3, RISE = 3.7, Z0 = 11, Z1 = -67, PATH = 2.05, GZ = -22.4, AQ = Z1 - 9.4, DOOR = 1.5; // AQ = where the globe stands in the aquarium. half width, wall height, roof rise, front, back, half path, moon gate
+  const zOf = i => i === N - 1 ? Z1 + 5.2 : -3.4 - 5.3 * i - (i > 3 ? 1.6 : 0);
+  const prof = t => { // the outline of the house, 0..1 from the left foot over the ridge to the right foot
+    const L = WALL * 2 + 15.6, d = t * L; if (d < WALL) return [-HW, d]; if (d > L - WALL) return [HW, L - d];
+    const a = Math.PI * (1 - (d - WALL) / 15.6); return [HW * Math.cos(a), WALL + RISE * Math.pow(Math.sin(a), .82)]; };
+  const room = new T.Group(); scene.add(room); // everything that the wet path reflects
+
+  const tex = (w, h, draw, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+  /* ----- steel: ribs, glazing bars, purlins, one instanced box ----- */
+  const seg = []; const bar = (a, b, w, d) => seg.push([a, b, w, d]);
+  for (let z = Z0; z >= Z1 - .01; z -= 3) for (let k = 0; k < 30; k++) { const p = prof(k / 30), q = prof((k + 1) / 30); bar([p[0], p[1], z], [q[0], q[1], z], .11, .2); }
+  for (let z = Z0; z >= Z1; z -= .75) for (let k = 0; k < 22; k++) { const p = prof(k / 22), q = prof((k + 1) / 22); bar([p[0], p[1], z], [q[0], q[1], z], .028, .05); }
+  for (const t of [.075, .15, .24, .32, .41, .5, .59, .68, .76, .85, .925]) { const p = prof(t); bar([p[0], p[1], Z0], [p[0], p[1], Z1], t === .5 ? .2 : .07, t === .5 ? .16 : .07); }
+  for (let z = Z0 - 3; z > Z1 + 9; z -= 6) { if (WORKS.some((w, i) => zOf(i) > z - 1.8 && zOf(i) < z + .7)) continue; bar([-HW, WALL, z], [HW, WALL, z], .05, .07); bar([0, WALL, z], [0, WALL + RISE, z], .04, .04); for (const s of [-1, 1]) bar([0, WALL, z], [s * HW * .62, WALL + RISE * .77, z], .035, .035); }
+  for (const z of [Z0, Z1]) { for (let x = -HW; x <= HW + .01; x += 1.1) { const y = WALL + RISE * Math.pow(Math.max(0, 1 - (x / HW) ** 2), .41); bar([x, z === Z1 && Math.abs(x) < DOOR + .1 ? 3.05 : 0, z], [x, y, z], .06, .08); } for (const y of [2.6, WALL, 5.2]) { const h = y > WALL ? HW * Math.sqrt(Math.max(0, 1 - ((y - WALL) / RISE) ** 2.44)) : HW; if (z === Z1 && y < 3) { bar([-h, y, z], [-DOOR, y, z], .06, .08); bar([DOOR, y, z], [h, y, z], .06, .08); } else bar([-h, y, z], [h, y, z], .06, .08); } }
+  { let q = [DOOR, 0]; for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI, n = [DOOR * Math.cos(a), 1.5 + DOOR * Math.sin(a)]; bar([q[0], q[1], Z1], [n[0], n[1], Z1], .13, .16); q = n; } bar([-DOOR, 1.5, Z1], [-DOOR, 0, Z1], .13, .16); }
+  const steel = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({color: '#123a2a'}), seg.length), o = new T.Object3D();
+  seg.forEach(([a, b, w, d], i) => { const A = new T.Vector3(...a), B = new T.Vector3(...b); o.position.copy(A).add(B).multiplyScalar(.5); o.up.set(0, 1, 0); if (Math.abs(a[0] - b[0]) < .01 && Math.abs(a[2] - b[2]) < .01) o.up.set(1, 0, 0); o.lookAt(B); o.scale.set(d, w, A.distanceTo(B) + .02); if (a[2] === b[2]) o.scale.set(w, d, A.distanceTo(B) + .02); o.updateMatrix(); steel.setMatrixAt(i, o.matrix); });
+  steel.castShadow = true; steel.frustumCulled = false; room.add(steel);
+
+  /* ----- outside: hills and forest, typed ----- */
+  const hill = (x, k) => .5 + .5 * Math.sin(x * 6.283 * 3 + k * 2.1) * .6 + .2 * Math.sin(x * 6.283 * 8 + k * 5) ;
+  const outside = tex(touch ? 2048 : 4096, 1024, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#cfe9ef'); s.addColorStop(.5, '#eaf7ea'); s.addColorStop(1, '#bfe0c6'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+    const cw = 13, ch = 17; g.font = `bold 17px Helvetica,Arial,sans-serif`; g.textAlign = 'center';
+    [['#b7dccb', .4, .13, "^'`.~"], ['#8ec7a4', .49, .12, "%&oO*~"], ['#5fa77c', .58, .11, "@#&%8{}"], ['#3f8a5d', .68, .09, "@#%W&M"]].forEach(([c, b, amp, cs], k) => { g.fillStyle = c;
+      for (let x = 0; x < w; x += cw) { const top = h * (b - amp * hill(x / w, k)); for (let y = top; y < h; y += ch) g.fillText(cs[Math.floor(R() * cs.length)], x, y + RR(-3, 3)); } });
+  });
+  outside.wrapS = T.RepeatWrapping; outside.repeat.x = 2;
+  const sky = new T.Mesh(new T.CylinderGeometry(62, 62, 46, 64, 1, true), new T.MeshBasicMaterial({map: outside, side: T.BackSide, fog: false})); sky.position.set(0, 9, -28); scene.add(sky);
+  const lawn = new T.Mesh(new T.PlaneGeometry(130, 104).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color: '#5d9b74', fog: false})); lawn.position.set(0, -2.6, -15); scene.add(lawn);
+
+  /* ----- glass: damp panes with drips running down them ----- */
+  const pane = tex(512, 1024, (g, w, h) => { g.fillStyle = 'rgba(203,238,217,.20)'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) { const x = R() * w, y = R() * h, l = RR(60, 340), q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(255,255,255,.3)'); g.fillStyle = q; g.fillRect(x, y, RR(2, 9), l); }
+    g.fillStyle = 'rgba(255,255,255,.72)'; g.font = 'bold 20px Helvetica,Arial,sans-serif'; for (let i = 0; i < 150; i++) g.fillText(pick([".", "'", ":", ",", "o", "°", "!", "."]), R() * w, R() * h); });
+  pane.wrapS = pane.wrapT = T.RepeatWrapping;
+  { const P = [], U = [], I = [], n = 40; for (let j = 0; j <= 1; j++) for (let k = 0; k <= n; k++) { const p = prof(k / n), up = k <= n / 2 ? k : n - k; P.push(p[0] * 1.004, p[1] + .02, j ? Z1 : Z0); U.push(j * 13, up / n * 2.2); } for (let k = 0; k < n; k++) I.push(k, k + 1, n + 1 + k, k + 1, n + 2 + k, n + 1 + k);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({map: pane, transparent: true, side: T.DoubleSide, depthWrite: false, fog: false})); m.renderOrder = 1; scene.add(m); }
+
+  /* ----- mint glass-block base, beds, path ----- */
+  const block = tex(256, 256, (g) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const v = R(); g.fillStyle = `hsl(${150 + v * 8},${42 + v * 12}%,${52 + v * 18}%)`; g.fillRect(i * 64, j * 64, 64, 64); const q = g.createRadialGradient(i * 64 + 26, j * 64 + 22, 2, i * 64 + 32, j * 64 + 32, 42); q.addColorStop(0, 'rgba(235,255,242,.75)'); q.addColorStop(1, 'rgba(20,90,60,.25)'); g.fillStyle = q; g.fillRect(i * 64, j * 64, 64, 64); g.strokeStyle = '#0f3324'; g.lineWidth = 5; g.strokeRect(i * 64, j * 64, 64, 64); } });
+  block.wrapS = block.wrapT = T.RepeatWrapping;
+  const soilT = tex(512, 512, (g, w, h) => { g.fillStyle = '#1c2a1f'; g.fillRect(0, 0, w, h); g.font = 'bold 15px Helvetica,Arial,sans-serif'; for (let i = 0; i < 1500; i++) { g.fillStyle = pick(['#2b3a28', '#35452c', '#121d15', '#41502f', '#26351f']); g.fillText(pick([".", ",", ";", ":", "'", "%", "o"]), R() * w, R() * h); } });
+  soilT.wrapS = soilT.wrapT = T.RepeatWrapping; soilT.repeat.set(2.2, 38);
+  const L = Z0 - Z1, mid = (Z0 + Z1) / 2, lam = p => new T.MeshLambertMaterial(p), beds = [];
+  const add = (g, m, x, y, z, cast = true, into = room) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); q.castShadow = cast; q.receiveShadow = true; into.add(q); return q; };
+  for (const s of [-1, 1]) {
+    const b = block.clone(); b.repeat.set(L / .96, 1); const wall = add(new T.PlaneGeometry(L, .96), lam({map: b, side: T.DoubleSide}), s * (HW - .04), .48, mid, false); wall.rotation.y = -s * Math.PI / 2;
+    beds.push(add(new T.PlaneGeometry(HW - PATH, L).rotateX(-Math.PI / 2), lam({map: soilT}), s * (HW + PATH) / 2, .4, mid, false));
+    const e = block.clone(); e.repeat.set(L / .96, .46); add(new T.BoxGeometry(.14, .46, L), lam({map: e}), s * PATH, .23, mid); add(new T.BoxGeometry(.24, .05, L), lam({color: '#123a2a'}), s * PATH, .48, mid);
+  }
+  for (const [z, w, x] of [[Z0, HW * 2, 0], [Z1, HW - DOOR, (HW + DOOR) / 2], [Z1, HW - DOOR, -(HW + DOOR) / 2]]) { const b = block.clone(); b.repeat.set(w / .96, 1); add(new T.PlaneGeometry(w, .96), lam({map: b, side: T.DoubleSide}), x, .48, z + (z > 0 ? -.05 : .05), false); }
+  const paveT = tex(512, 2048, (g, w, h) => { g.clearRect(0, 0, w, h); for (let j = 0; j < 12; j++) for (let i = 0; i < 3; i++) { const v = 196 + R() * 24; g.fillStyle = `rgba(${v - 14},${v},${v - 12},.93)`; g.fillRect(i * w / 3 + 2, j * h / 12 + 2, w / 3 - 4, h / 12 - 4); }
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, r = RR(50, 190); for (const [dx, dy] of [[0, 0], [0, h], [0, -h]]) { const q = g.createRadialGradient(x + dx, y + dy, r * .3, x + dx, y + dy, r); q.addColorStop(0, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } }
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(70,104,82,.6)'; g.fillRect(0, 0, w, h); });
+  paveT.wrapS = paveT.wrapT = T.RepeatWrapping; paveT.repeat.set(1, L / 16);
+  const path = add(new T.PlaneGeometry(PATH * 2, L).rotateX(-Math.PI / 2), lam({map: paveT, transparent: true}), 0, 0, mid, false, scene); path.renderOrder = 0;
+
+  /* ----- the red bench, from the first hall ----- */
+  const red = lam({color: '#c2261f'}); const bench = (x, z, r) => { const g = new T.Group(); for (const [w, h, d, a, b, c] of [[2.6, .1, .6, 0, .46, 0], [.12, .42, .5, -1.1, .21, 0], [.12, .42, .5, 1.1, .21, 0], [.12, .42, .5, 0, .21, 0], [.9, .42, .1, -.8, .7, -.25], [.9, .42, .1, .8, .7, -.25]]) add(new T.BoxGeometry(w, h, d), red, a, b, c, true, g); g.position.set(x, 0, z); g.rotation.y = r; room.add(g); };
+  bench(1.62, 4.2, -Math.PI / 2); bench(-1.62, -30.8, Math.PI / 2);
+
+  /* =================== WHAT GROWS: everything typed =================== */
+  const CH = "@#%&8$WMHOo0*+=~^\"'`.,:;!|/\\(){}[]<>vVyYsSxXTfjlitJLUuCc?-_§¤°ØQ", COLS = 16, ROWS = 8;
+  const atlas = tex(1024, 512, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#fff'; g.font = 'bold 48px Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...CH].forEach((c, i) => g.fillText(c, (i % COLS + .5) * 64, (Math.floor(i / COLS) + .5) * 64 + 3)); }, false);
+  let MAX = touch ? 72000 : 185000, anywhere = false, gP = new Float32Array(MAX * 3), gA = new Float32Array(MAX * 4), gC = new Float32Array(MAX * 3), gT = new Float32Array(MAX), gn = 0, born = 0;
+  // nothing may grow between a work and the places it is seen from
+  const signs = [[0, Z1 + 9], [0, Z1 + 5], [-.7, Z1 + 9.9]]; // the two signs by the aquarium doorway stay readable too
+  const inWay = (x, y, z) => { if (z < Z1 + 5 && z > Z1) for (const [ex, ez] of signs) { const t = (ez - Z1 - .25) / (ez - z); if (t > .97 && Math.abs(Math.abs(ex + (x - ex) * t) - 2.12) < .42 && Math.abs(1.65 + (y - 1.65) * t - 2.1) < .68) return true; } for (const w of WORKS) { if (!w.eyes || Math.abs(z - w.z) > 9) continue; for (const [ex, ey, ez] of w.eyes) { const dx = x - ex, dy = y - ey, dz = z - ez, k = dx * w.n[0] + dz * w.n[1], t = ((w.x - ex) * w.n[0] + (w.z - ez) * w.n[1]) / k; if (!(t > .97)) continue; const px = ex + dx * t - w.x, pz = ez + dz * t - w.z; if (Math.abs(px * w.n[1] - pz * w.n[0]) < w.w / 2 + .12 && Math.abs(ey + dy * t - w.y) < w.h / 2 + .1) return true; } } return false; };
+  const col = new T.Color(); const put = (x, y, z, c, size, color, sway = .3, bg = 0, late = 0) => { if (gn >= MAX) return; const k = CH.indexOf(c); if (k < 0 || (!anywhere && inWay(x, y, z))) return; gP.set([x, y, z], gn * 3); gA.set([size, k, sway, bg], gn * 4); col.set(color); const v = RR(.86, 1.14); const s = col.getHexString(); gC.set([parseInt(s.slice(0, 2), 16) / 255 * v, parseInt(s.slice(2, 4), 16) / 255 * v, parseInt(s.slice(4), 16) / 255 * v], gn * 3); gT[gn] = born + late; gn++; };
+  const G = {deep: ['#0f5134', '#12603c', '#1a6e45'], mid: ['#1f8048', '#2f9450', '#3aa053'], lime: ['#6fb63a', '#8fc742', '#b4d94e'], blue: ['#1d7f6c', '#2b9a86', '#4fb49a'], red: ['#d3201f', '#e4342b', '#b01418']};
+  const PLANTS = {
+    palm(x, y, z, s) { const h = 2.5 * s, lx = RR(-.3, .3), lz = RR(-.3, .3), at = t => [x + lx * t * t, y + h * t, z + lz * t * t]; for (let t = 0; t <= 1; t += .05 / s) { const p = at(t); for (let k = -1; k <= 1; k++) put(p[0] + k * .08, p[1], p[2] + RR(-.05, .05), k ? '|' : pick(['#', 'H', '=']), .15, pick(['#5d6b3a', '#48582f', '#76804a']), .05 + t * .2, 1, t); }
+      const [cx, cy, cz] = at(1), n = 11; for (let f = 0; f < n; f++) { const a = f / n * 6.283 + RR(-.2, .2), len = RR(1.5, 2.1) * s, up = RR(.5, 1.2), c = pick([G.deep, G.mid, G.mid]); for (let t = .06; t <= 1; t += .075 / s) { const r = len * t, yy = cy + up * r * 1.05 - 1.02 * r * r / s, X = cx + Math.cos(a) * r, Z = cz + Math.sin(a) * r, w = .5 * s * Math.sin(Math.PI * Math.min(1, t * .85 + .12)); put(X, yy, Z, '=', .085, '#7da83f', t, 0, 1 + t);
+          for (const q of [-1, 1]) for (let e = 1; e <= 3; e++) { const d = w * e / 3; put(X - Math.sin(a) * d * q + Math.cos(a) * d * .35, yy - d * d * .95, Z + Math.cos(a) * d * q + Math.sin(a) * d * .35, pick(['/', '\\', '{', '}', 'v', 'Y']), .17, pick(c), t + .1, 0, 1 + t); } } } },
+    monstera(x, y, z, s) { for (let k = 0; k < 8; k++) { const a = k * 2.4 + RR(-.3, .3), h = RR(.45, 1.45) * s, r = RR(.3, .75) * s, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r, cy = y + h, R0 = RR(.36, .54) * s, c = pick([G.deep, G.mid, G.blue]); for (let t = 0; t < 1; t += .09) put(x + (cx - x) * t * t, y + h * Math.sin(t * 1.57), z + (cz - z) * t * t, '|', .08, '#3f7d3c', t * .4, 0, t * .7);
+        const ca = Math.cos(a), sa = Math.sin(a), st = .128; for (let u = -R0; u <= R0; u += st) for (let v = -R0; v <= R0 * 1.35; v += st) { const q = Math.hypot(u, v > 0 ? v / 1.35 : v) / R0; if (q > 1) continue; const an = Math.atan2(u, v), slit = Math.abs(Math.sin(an * 4.5)) < .3 && q > .5; if (slit || (u * u + (v + R0) ** 2) < R0 * R0 * .09) continue; const edge = q > .78, rib = Math.abs(u) < st * .6; put(cx + ca * v - sa * u, cy - v * .55 + Math.abs(u) * .15, cz + sa * v + ca * u, rib ? '|' : edge ? pick(['*', '8', '&']) : pick(['@', '#', '%', '&']), st * 1.18, rib ? '#a6d45a' : pick(c), .5, 1, .7 + q * .5); } } },
+    fern(x, y, z, s) { for (let f = 0; f < 13; f++) { const a = f * 2.4, len = RR(.7, 1.15) * s, c = pick([G.mid, G.lime, G.lime]); for (let t = .05; t <= 1; t += .1) { const r = len * t, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, yy = y + 1.25 * r - 1.15 * r * r / s, w = .19 * s * (1 - t * .8); put(X, yy, Z, '~', .07, c[0], t, 0, t); for (const q of [-1, 1]) for (const e of [.5, 1]) put(X - Math.sin(a) * w * q * e, yy - .03 * e, Z + Math.cos(a) * w * q * e, pick(['^', '"', 'x', '*', 'y', 'v']), .125, pick(c), t, 0, t + .1); } } },
+    banana(x, y, z, s) { for (let k = 0; k < 6; k++) { const a = k * 1.1 + RR(-.3, .3), H = RR(1.9, 2.9) * s, out = RR(.35, .95) * s, W = .33 * s, c = pick([G.mid, G.lime, G.mid]), st = .14; for (let t = 0; t < .35; t += .05) put(x + Math.cos(a) * out * t * t, y + H * t, z + Math.sin(a) * out * t * t, 'H', .15, '#7fae4b', t * .4, 1, t); for (let t = .33; t <= 1; t += st / H) { const X = x + Math.cos(a) * out * t * t, Z = z + Math.sin(a) * out * t * t, yy = y + H * (t < .85 ? t : .85 + (t - .85) * .2 - (t - .85) ** 2 * 5), w = W * Math.sin(Math.PI * Math.pow((t - .33) / .67, .7)); for (let u = -w; u <= w; u += st) { if (Math.abs(u) > w * .55 && R() < .12) continue; put(X - Math.sin(a) * u, yy - Math.abs(u) * .25, Z + Math.cos(a) * u, Math.abs(u) < st * .55 ? '|' : u > 0 ? '\\' : '/', st * 1.2, Math.abs(u) < st * .55 ? '#cfe77a' : pick(c), t * .7, 1, t); } } } },
+    bromeliad(x, y, z, s) { for (let f = 0; f < 15; f++) { const a = f * 2.4, len = RR(.35, .62) * s, hot = f > 8, c = hot ? G.red : G.blue; for (let t = .1; t <= 1; t += .12) { const r = len * t * (hot ? .55 : 1); put(x + Math.cos(a) * r, y + (hot ? .95 : .55) * len * Math.sin(t * 2), z + Math.sin(a) * r, t > .85 ? '^' : pick(['V', 'W', '#']), .14, pick(c), t * .3, t < .8 ? 1 : 0, t); } } },
+    camellia(x, y, z, s) { for (let k = 0; k < 105; k++) { const u = R() * 2 - 1, a = R() * 6.283, q = Math.cbrt(RR(.35, 1)), r = Math.sqrt(1 - u * u) * q * .62 * s; put(x + Math.cos(a) * r, y + .75 * s + u * q * .62 * s, z + Math.sin(a) * r, pick(['&', '%', '8', '@', '0']), .17, pick(G.deep), .25, 1, q); }
+      for (let k = 0; k < 9; k++) { const a = k * 2.4, u = RR(-.4, .95), r = Math.sqrt(1 - u * u) * .68 * s, X = x + Math.cos(a) * r, Y = y + .75 * s + u * .66 * s, Z = z + Math.sin(a) * r; for (let i = 0; i < 9; i++) { const b = i * .7854, e = i === 8 ? 0 : .1; put(X + Math.cos(b) * e * .9 + Math.cos(a) * (i === 8 ? .05 : 0), Y + Math.sin(b) * e, Z + Math.sin(b) * e * .5 + Math.sin(a) * (i === 8 ? .05 : 0), i === 8 ? '*' : '@', .13, i === 8 ? '#ffd84d' : pick(G.red), .25, i === 8 ? 0 : 1, 1.2 + R()); } } },
+    moss(x, y, z, s) { for (let k = 0; k < 26; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * .75 * s; put(x + Math.cos(a) * r, y + RR(.03, .16), z + Math.sin(a) * r, pick(['"', "'", ',', ';', 'v', 'Y', 'y']), RR(.12, .19), pick([...G.mid, ...G.lime]), .2, 0, r); } }
+  };
+  const hang = (x, y, z, len) => { const c = pick([G.mid, G.lime, G.deep]), ph = R() * 9; for (let d = 0; d < len; d += .12) { const X = x + Math.sin(d * 2 + ph) * .07, Z = z + Math.cos(d * 1.7 + ph) * .07; put(X, y - d, Z, pick(['§', 's', 'S', ';', '|']), .13, '#4f8a43', d * .25, 0, 1.5 + d * .4); if (R() < .62) for (const q of [-1, 1]) put(X + q * RR(.07, .13), y - d + RR(-.04, .04), Z + RR(-.1, .1), pick(['{', '}', '(', ')', 'o', '%']), RR(.14, .19), pick(c), d * .3, 0, 1.6 + d * .4); if (R() < .025) put(X, y - d, Z + .06, '@', .18, pick(G.red), d * .3, 1, 3); } };
+
+  /* where each work stands, and where you stand to see it */
+  WORKS.forEach((w, i) => { const s = i % 2 ? 1 : -1; w.s = s; w.h = w.w / w.ar; w.z = zOf(i); w.x = w.end ? 0 : s * (w.hang ? 3 : 3.75); w.y = w.end ? 4.72 : w.hang ? 2.35 : .95 + w.h / 2; w.ry = w.end ? 0 : -s * .86; w.n = [Math.sin(w.ry), Math.cos(w.ry)]; });
+  const stops = [{x: 0, z: 9.2, yaw: 0}, ...WORKS.map(w => w.end ? {x: 0, z: w.z + 8.4, yaw: 0, p: .13} : (() => { const x = -w.s * .85, z = w.z + 3.5; if (w.last) return {x: -.7, z: w.z + 4.7, yaw: Math.atan2(w.x + .7, 4.7) * (innerWidth / innerHeight < .9 ? .9 : .56), p: .02}; return {x, z, yaw: Math.atan2(w.x - x, z - w.z) * .86}; })()), {x: 0, z: AQ + 7.9, yaw: 0, p: .02}, {x: 0, z: AQ + 3.25, yaw: 0, p: innerWidth / innerHeight < .8 ? -.21 : -.02}];
+  WORKS.forEach((w, i) => { const a = stops[i + 1]; w.eyes = [[a.x, 1.65, a.z], [a.x * .6, 1.65, a.z + 1.2], [w.x + w.n[0] * 4, w.y, w.z + w.n[1] * 4]]; });
+  const clear = (x, z, r) => WORKS.every((w, i) => { const a = stops[i + 1], dx = w.x - a.x, dz = w.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1.0, ((x - a.x) * dx + (z - a.z) * dz) / L2)); return Math.hypot(a.x + dx * t - x, a.z + dz * t - z) > (w.end ? 2.2 : w.w * .5 * (.45 + .55 * t)) + r; });
+  const thin = touch ? 1.7 : 1;
+  const jobs = [];
+  for (const s of [-1, 1]) {
+    for (let z = Z0 - 1; z > Z1 + .8; z -= 1.15 * thin) { const x = s * RR(4.7, 5.9); if (Math.abs(z - GZ) < .8) continue; const k = pick(['palm', 'banana', 'monstera', 'monstera', 'palm', 'banana']); if (clear(x, z, k === 'monstera' ? .45 : .1)) jobs.push([k, x, z, RR(.9, 1.3)]); }
+    for (let z = Z0 - .6; z > Z1 + .6; z -= .95 * thin) { const x = s * RR(2.7, 4.1), k = pick(['fern', 'fern', 'bromeliad', 'camellia', 'moss', 'monstera']); if (clear(x, z, k === 'monstera' ? .7 : .35)) jobs.push([k, x, z, k === 'monstera' ? RR(.6, .85) : RR(.75, 1.1)]); else jobs.push(['moss', x, z, 1]); }
+    for (let z = Z0; z > Z1; z -= .5 * thin) jobs.push(['moss', s * RR(2.5, 6.2), z, RR(.7, 1.1)]);
+  }
+  jobs.sort((a, b) => b[2] - a[2]).forEach(([k, x, z, q]) => PLANTS[k](x, .4, z, q));
+  for (let z = Z0 - 3; z > Z1; z -= 3) for (let k = 0; k < (touch ? 2 : 4); k++) { const t = RR(.2, .8), p = prof(t); if (WORKS.some(w => w.hang && Math.abs(w.z - z) < 2.2 && Math.sign(p[0]) === w.s) || !clear(p[0] * .97, z, .5) || z < Z1 + 9) continue; hang(p[0] * .97, p[1] - .1, z, Math.min(p[1] - 2.7, RR(.6, 2.6))); }
+  /* the aquarium doorway, overgrown */
+  { const big = [['palm', 3.1, .9, 1.15], ['banana', 4.1, 1.5, 1.15], ['palm', 5.3, 1.2, 1.35], ['monstera', 4.9, 2.6, 1.15], ['banana', 5.8, 3, 1.2], ['monstera', 3.5, 2.2, .95], ['palm', 4.4, 4, 1.05], ['banana', 5.5, 5, 1.1]],
+      low = [['camellia', 2.75, .75, .8], ['fern', 2.5, 1.5, 1], ['bromeliad', 2.45, 2.2, 1.2], ['fern', 2.9, 2.9, 1.2], ['camellia', 3.2, 3.6, 1], ['bromeliad', 2.5, 4.1, 1.15], ['fern', 2.6, 4.9, 1.1], ['monstera', 3.3, 5.6, .75], ['fern', 3.9, 3, 1.2]];
+    for (const s of [-1, 1]) { for (const [k, x, d, q] of [...low, ...(touch ? big.slice(0, 5) : big)]) { const X = s * (x + RR(-.12, .12)), Z = Z1 + d + RR(-.15, .15); if (clear(X, Z, .2)) PLANTS[k](X, .4, Z, q); else PLANTS.moss(X, .4, Z, 1); } for (let d = .5; d < 6; d += touch ? .6 : .35) PLANTS.moss(s * RR(2.3, 3.4), .4, Z1 + d, 1); }
+    /* a garland round the arch */
+    const st = touch ? .17 : .125; for (let a = -.05; a <= Math.PI + .05; a += st / 1.9) for (let q = DOOR + .06; q < DOOR + .5 + .16 * Math.sin(a * 7) + .1 * Math.sin(a * 13); q += st) { if (R() < .1) continue; const f = R() < .035; put(Math.cos(a) * q + RR(-.04, .04), 1.5 + Math.sin(a) * q + RR(-.04, .04), Z1 + .2 + RR(0, .16), f ? '@' : pick(['&', '%', '8', '{', '}', '*', '#']), f ? .22 : st * 1.3, f ? pick(G.red) : pick([...G.deep, ...G.mid, ...G.lime]), .15, 1, 1 + q * .3); }
+    /* vines let down in front of the tank, short over the door and long at the sides */
+    for (let x = -5.6; x <= 5.6; x += touch ? .62 : .34) { const top = WALL + RISE * Math.pow(Math.max(0, 1 - (x / HW) ** 2), .41) - .15, end = Math.abs(x) < 2.6 ? RR(3.7, 5.2) : RR(2, 4.2); hang(x + RR(-.1, .1), top, Z1 + RR(.3, 1.1), Math.max(.5, top - end)); } }
+  /* the moon gate, now a hedge */
+  { const r0 = 2.35, cy = 2.3, st = .165 * (touch ? 1.3 : 1); for (let x = -HW + .1; x < HW; x += st) for (let y = .1; y < WALL + RISE; y += st) { const q = Math.hypot(x, y - cy); if (q < r0 || Math.abs(x) > prof(.5)[0] + HW - .1 || y > WALL + RISE * Math.pow(Math.max(0, 1 - (x / HW) ** 2), .41) - .1) continue; const rim = q < r0 + .26, f = R() < .018; for (const d of [.16, -.16]) put(x + RR(-.03, .03), y + RR(-.03, .03), GZ + d + RR(-.12, .12), f ? '@' : rim ? pick(['O', '0', '@']) : pick(['&', '%', '#', '8', '{', '}', '*']), st * 1.12, f ? pick(G.red) : rim ? pick(G.lime) : pick([...G.deep, ...G.mid]), .12, 1, 1 + q * .3); }
+    const ring = new T.Mesh(new T.TorusGeometry(r0 - .05, .07, 10, 90), lam({color: '#123a2a'})); ring.position.set(0, cy, GZ); ring.castShadow = true; room.add(ring); }
+
+  const quad = new T.InstancedBufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
+  const at = (a, n) => new T.InstancedBufferAttribute(a, n).setUsage(T.DynamicDrawUsage); quad.setAttribute('iP', at(gP, 3)); quad.setAttribute('iA', at(gA, 4)); quad.setAttribute('iC', at(gC, 3)); quad.setAttribute('iT', at(gT, 1)); quad.instanceCount = gn;
+  const U = {uM: {value: atlas}, uT: {value: still ? 99 : 0}, uW: {value: 0}, uF: {value: FOG.clone().convertLinearToSRGB()}, uE: {value: new T.Vector3()}, uAll: {value: 0}};
+  const vs = `attribute vec3 iP,iC; attribute vec4 iA; attribute float iT; uniform float uT,uW,uAll; varying vec2 vU; varying vec3 vC,vP; varying float vB;
+   void main(){ float g=clamp((uT-iT*.8)/.9,0.,1.); g=uAll>.5?1.:g*g*(3.-2.*g); vec3 p=iP; float a=iA.z*.055; p.x+=a*sin(uW*1.1+iP.z*.7+iP.y); p.z+=a*cos(uW*.9+iP.x*.8); p.y+=a*.5*sin(uW*1.3+iP.x);
+    vec4 w=modelMatrix*vec4(p,1.); vec4 m=viewMatrix*w; float f=modelMatrix[1][1]<0.?-1.:1.; m.xy+=vec2(position.x,position.y*f)*iA.x*g*1.18; vP=w.xyz; vC=iC; vB=iA.w; float k=floor(iA.y+.5); vec2 c=vec2(mod(k,${COLS}.),floor(k/${COLS}.)); vec2 q=(position.xy+.5); q=mix(vec2(.14),vec2(.86),q); vU=vec2((c.x+q.x)/${COLS}.,1.-(c.y+1.-q.y)/${ROWS}.); gl_Position=projectionMatrix*m; }`;
+  const leafM = new T.ShaderMaterial({uniforms: U, side: T.DoubleSide, vertexShader: vs, fragmentShader: `uniform sampler2D uM; uniform vec3 uF,uE; varying vec2 vU; varying vec3 vC,vP; varying float vB;
+    void main(){ float a=texture2D(uM,vU).r; if(vB<.5&&a<.38) discard; float d=distance(uE,vP); float h=clamp(abs(vP.y)/3.6,0.,1.); float sp=.5+.5*sin(vP.x*2.1+vP.z*1.3)*sin(vP.z*2.3-vP.y*1.7);
+     vec3 c=vC*(.72+.42*h+.3*sp); c=mix(c,c*vec3(1.08,1.04,.8),sp*.5); if(vB>.5) c=mix(c*.42,c*1.12,smoothstep(.25,.6,a)); c=mix(c,uF,(1.-exp(-d*.017))*.9); gl_FragColor=vec4(c,1.); }`});
+  const leaves = new T.Mesh(quad, leafM); leaves.frustumCulled = false; leaves.castShadow = true;
+  leaves.customDepthMaterial = new T.ShaderMaterial({uniforms: {...U, uAll: {value: 1}, uW: {value: 0}}, side: T.DoubleSide, vertexShader: vs, fragmentShader: `#include <packing>
+    uniform sampler2D uM; varying vec2 vU; varying float vB; void main(){ if(vB<.5&&texture2D(uM,vU).r<.38) discard; gl_FragColor=packDepthToRGBA(gl_FragCoord.z); }`}); room.add(leaves);
+
+  /* ----- the works: typed from far away, they bloom into pictures as you come close ----- */
+  const artG = new T.Group(); room.add(artG); const wood = lam({color: '#123a2a'}), wire = lam({color: '#20352a'}); let waiting = N;
+  WORKS.forEach((w, i) => { const g = new T.Group(); g.position.set(w.x, w.y, w.z); g.rotation.y = w.ry; artG.add(g);
+    w.u = {uI: {value: null}, uM: {value: atlas}, uK: {value: still ? 1 : 0}, uS: {value: new T.Vector2(w.w, w.h)}, uF: U.uF, uD: {value: 0}, uCut: {value: w.hang ? 1 : 0}};
+    const mat = new T.ShaderMaterial({uniforms: w.u, side: T.DoubleSide, vertexShader: `varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform sampler2D uI,uM; uniform float uK,uD,uCut; uniform vec2 uS; uniform vec3 uF; varying vec2 v;
+      float at(int k){ ${[...RAMP].map((c, k) => k ? `if(k==${k}) return ${CH.indexOf(c) < 0 ? CH.indexOf('X') : CH.indexOf(c)}.;` : '').join(' ')} return -1.; }
+      void main(){ vec4 im=texture2D(uI,v); vec2 cs=vec2(.07,.105), n=floor(uS/cs), id=floor(v*n), f=fract(v*n); vec4 c=textureLod(uI,(id+.5)/n,3.); float h=fract(sin(dot(id,vec2(12.9,78.2)))*43758.5);
+        float on=smoothstep(h*.8,h*.8+.2,uK); float l=dot(c.rgb,vec3(.3,.59,.11)); float k=at(int(clamp(1.22-l,0.,1.)*14.+.5)); float a=0.; if(k>=0.){ vec2 q=vec2(mod(k,${COLS}.),floor(k/${COLS}.)); vec2 e=mix(vec2(.13,.1),vec2(.87,.9),f); a=textureLod(uM,vec2((q.x+e.x)/${COLS}.,1.-(q.y+1.-e.y)/${ROWS}.),1.).r; }
+        vec3 ty=mix(vec3(.93,.97,.92),c.rgb*.72,smoothstep(.25,.6,a)); if(uCut>.5){ if(on<.5){ if(c.a<.45||a<.3) discard; ty=c.rgb*.72; } else if(im.a<.5) discard; }
+        vec3 o=mix(ty,im.rgb,step(.5,on)); gl_FragColor=vec4(mix(o,uF,(1.-exp(-uD*.017))*.8),1.); }`});
+    const m = new T.Mesh(new T.PlaneGeometry(w.w, w.h), mat); m.userData.work = i; m.visible = false; g.add(m); w.mesh = m; if (!w.hang) m.castShadow = true;
+    if (w.hang) { for (const x of [-.36, .36]) add(new T.CylinderGeometry(.008, .008, 3.4), wire, x * w.w, w.h / 2 + 1.5 - (w.id === 'control' ? .35 : .12), 0, false, g); }
+    else { const t = .05, hw = w.w / 2 + t / 2, hh = w.h / 2 + t / 2; for (const [a, b, x, y] of [[w.w + t * 2, t, 0, hh], [w.w + t * 2, t, 0, -hh], [t, w.h, hw, 0], [t, w.h, -hw, 0]]) add(new T.BoxGeometry(a, b, .07), wood, x, y, 0, true, g); if (w.end) for (const x of [-.4, .4]) add(new T.CylinderGeometry(.015, .015, .5), wire, x * w.w, w.h / 2 + .25, 0, false, g); else for (const x of [-.36, .36]) add(new T.CylinderGeometry(.028, .028, w.y + .1), wood, x * w.w, -w.y / 2 - .02, -.06, true, g); }
+    /* a plant label in the soil */
+    if (!w.end) { const lab = tex(512, 256, (c, W, H) => { c.fillStyle = '#fbfdf6'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, H); c.lineTo(0, H); c.fill(); c.fillStyle = '#0b2a1c'; let z = 72; const t = w.title.split(' (')[0]; do { c.font = `bold ${z}px Helvetica,Arial,sans-serif`; z -= 4; } while (c.measureText(t).width > 460); c.fillText(t, 26, 110); c.font = '44px Helvetica,Arial,sans-serif'; c.fillText(w.year, 26, 190); });
+      const L = new T.Group(); add(new T.PlaneGeometry(.62, .31), new T.MeshBasicMaterial({map: lab, side: T.DoubleSide}), 0, .42, 0, true, L); add(new T.BoxGeometry(.05, .42, .015), lam({color: '#fbfdf6'}), 0, .1, -.01, false, L); const st = stops[i + 1]; L.position.set(w.s * 2.42, .4, w.z + (w.hang ? .75 : 1.1)); L.rotation.y = Math.atan2(st.x - L.position.x, st.z - L.position.z); L.rotation.x = -.12; room.add(L); }
+    new T.TextureLoader().load(src(w), t => { t.anisotropy = 8; w.u.uI.value = t; m.visible = true; done(); }, undefined, done); });
+  let ready = 0; function done() { if (--waiting <= N - 4 && !ready) { ready = performance.now(); $('#load').classList.add('off'); } wet(); }
+
+  /* ----- frogs, three of them, after One Black Square ----- */
+  const frogT = tex(512, 320, (g) => { g.font = 'bold 64px Helvetica,Arial,sans-serif'; g.textBaseline = 'top'; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#c8ee6a'; g.lineWidth = 22; g.fillStyle = '#0c3d25'; const F = ['(@)_(@)', '(     ~     )', '<|   \\|/   |>', '^^       ^^']; F.forEach((s, j) => g.strokeText(s, 256, 26 + j * 66)); F.forEach((s, j) => g.fillText(s, 256, 26 + j * 66)); });
+  const frogs = [[2.05, .5, 2.2], [-2.05, .5, -15.2], [2.05, .5, -41]].map(([x, y, z]) => { const f = new T.Sprite(new T.SpriteMaterial({map: frogT, alphaTest: .4})); f.scale.set(.5, .31, 1); f.position.set(x, y + .15, z); f.userData.frog = {y: y + .15, t: -9}; scene.add(f); return f; });
+
+  /* ----- a globe on a walnut stand: the way into the World room ----- */
+  const walnut = new T.MeshPhongMaterial({color: '#d92626', emissive: '#5a0808', specular: '#ffffff', shininess: 70}), globeTex = tex(8, 4, g => { g.fillStyle = '#49b7b2'; g.fillRect(0, 0, 8, 4); }, false), globeU = {uI: {value: globeTex}};
+  const globeM = new T.ShaderMaterial({uniforms: globeU, vertexShader: 'varying vec2 v; varying vec3 n,p; void main(){ v=uv; n=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); p=normalize(-m.xyz); gl_Position=projectionMatrix*m; }', fragmentShader: 'uniform sampler2D uI; varying vec2 v; varying vec3 n,p; void main(){ float d=max(dot(normalize(n),normalize(p)),0.); vec3 c=texture2D(uI,v).rgb; c=c*(.62+.5*pow(d,.7))+vec3(.13,.11,.04)*pow(d,2.5); gl_FragColor=vec4(c,1.); }'});
+  function stand() { const g = new T.Group(), q = new T.Shape(); q.moveTo(0, .4); q.quadraticCurveTo(.72, .4, .95, 0); q.lineTo(1.08, 0); q.bezierCurveTo(1.12, .6, 1.13, 1.1, 1.06, 1.5); q.quadraticCurveTo(1.02, 1.62, .97, 1.48); q.quadraticCurveTo(.88, .74, 0, .64); const leg = new T.ExtrudeGeometry(q, {depth: .07, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1, curveSegments: 14}); for (let k = 0; k < 4; k++) { const m = new T.Mesh(leg, walnut), h = new T.Group(); m.position.z = -.035; m.castShadow = true; h.add(m); h.rotation.y = Math.PI / 4 + k * Math.PI / 2; g.add(h); } const post = new T.Mesh(new T.CylinderGeometry(.05, .07, .24, 12), new T.MeshPhongMaterial({color: '#eaf6ea', emissive: '#5f7f6c'})); post.position.y = .72; g.add(post); return g; }
+
+  /* ----- drifting spores and butterflies ----- */
+  const mist = 160, mP = new Float32Array(mist * 3); for (let i = 0; i < mist; i++) mP.set([RR(-6, 6), RR(.4, 6), RR(Z1, Z0)], i * 3);
+  const mG = new T.BufferGeometry(); mG.setAttribute('position', new T.BufferAttribute(mP, 3)); const dot = tex(64, 64, g => { g.fillStyle = '#fff'; g.font = 'bold 60px Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.fillText('+', 32, 50); }); const pts = new T.Points(mG, new T.PointsMaterial({map: dot, size: .07, transparent: true, depthWrite: false, color: '#ffffff', opacity: .85})); pts.renderOrder = 2; scene.add(pts);
+  const flyT = [['}{', '#d3201f'], ['}{', '#7a3fb0'], ['}{', '#1f63c4']].map(([s, c]) => tex(128, 128, g => { g.fillStyle = c; g.font = 'bold 96px Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.fillText(s, 64, 96); }));
+  const flies = Array.from({length: 7}, (_, i) => { const f = new T.Sprite(new T.SpriteMaterial({map: flyT[i % 3], alphaTest: .4})); f.userData = {z: 5 - i * 10.5, p: i * 1.7}; scene.add(f); return f; });
+
+  /* ----- the wet path: the whole house again, upside down underneath ----- */
+  const mirror = room.clone(); mirror.scale.y = -1; mirror.traverse(q => { q.castShadow = false; q.receiveShadow = false; }); scene.add(mirror);
+  const pool = new T.Mesh(new T.PlaneGeometry(PATH * 2 + .4, L).rotateX(Math.PI / 2), new T.MeshBasicMaterial({color: '#dff2e4', fog: false})); pool.position.set(0, -9, mid); pool.rotation.z = Math.PI; scene.add(pool);
+  const mw = []; mirror.traverse(q => { if (q.userData.work !== undefined) mw[q.userData.work] = q; });
+  function wet() { mw && mw.forEach((q, i) => q.visible = WORKS[i].mesh.visible); ren.shadowMap.needsUpdate = true; }
+
+  /* ----- all in ASCII: the finished picture, typed again ----- */
+  let ascii = false, fbt = null; const post = new T.Scene(), pc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), RP = " .':;~+=ox*%&#@"; const pu = {uI: {value: null}, uM: {value: atlas}, uR: {value: new T.Vector2()}, uC: {value: new T.Vector2(9, 15)}};
+  post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: pu, depthTest: false, vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: `uniform sampler2D uI,uM; uniform vec2 uR,uC;
+    float at(int k){ ${[...RP].map((c, k) => k ? `if(k==${k}) return ${CH.indexOf(c)}.;` : '').join(' ')} return -1.; }
+    void main(){ vec2 id=floor(gl_FragCoord.xy/uC), f=fract(gl_FragCoord.xy/uC); vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 q=(id+vec2(.25+.5*mod(float(i),2.),.25+.5*floor(float(i)/2.)))*uC; c+=texture2D(uI,q/uR).rgb*.25; }
+     float l=dot(c,vec3(.3,.59,.11)), sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)), t=smoothstep(.1,.85,l); t*=1.-.72*smoothstep(.62,.88,l)*(1.-smoothstep(.12,.4,sat)); float k=at(int(t*14.+.5)); float a=0.; if(k>=0.){ vec2 q=vec2(mod(k,${COLS}.),floor(k/${COLS}.)); vec2 e=mix(vec2(.13,.1),vec2(.87,.9),f); a=texture2D(uM,vec2((q.x+e.x)/${COLS}.,1.-(q.y+1.-e.y)/${ROWS}.)).r; }
+     vec3 hue=mix(vec3(l),c,1.7); vec3 bg=vec3(.02,.075,.05); gl_FragColor=vec4(mix(bg,clamp(hue*1.05+.06,0.,1.),smoothstep(.15,.6,a)),1.); }`})));
+
+  /* ----- the walk ----- */
+  const M = stops.length - 1, cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  const where = s => { const i = Math.min(M - 1, Math.floor(s)), t = s - i, S = k => stops[Math.max(0, Math.min(M, k))], a = S(i - 1), b = S(i), c = S(i + 1), d = S(i + 2), e = t * t * (3 - 2 * t); return {x: cr(a.x, b.x, c.x, d.x, t) * .9, z: b.z + (c.z - b.z) * t, yaw: b.yaw + (c.yaw - b.yaw) * e, p: (b.p || 0) + ((c.p || 0) - (b.p || 0)) * e}; };
+  let goal = 0, cur = 0, ly = 0, lp = 0, gy = 0, gp = 0, px = 0, py = 0, tx = 0, ty = 0, foc = -1, fk = 0, from = null, inset = 0, insetG = 0, tour = null, W = 1, H = 1; const cl = (v, a, b) => Math.max(a, Math.min(b, v)), pose = {x: 0, y: 1.65, z: 9, yaw: 0, pitch: 0};
+  const near = () => Math.round(goal);
+  const focusPose = i => { const w = WORKS[i], t = Math.tan(cam.fov * Math.PI / 360), free = 1 - (insetG > .9 ? 0 : insetG), d = Math.max(w.h / (2 * t * .72), w.w / (2 * t * cam.aspect * free * .8)) + .1; return {x: cl(w.x + w.n[0] * d, -HW + .6, HW - .6), y: w.y, z: w.z + w.n[1] * d, yaw: -w.ry, pitch: 0}; };
+  let quality = 1, slow = 16, dropAt = 0;
+  const size = () => { W = innerWidth; H = innerHeight; const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75) * quality; ren.setPixelRatio(dpr); ren.setSize(W, H, false); cam.aspect = W / H; cam.fov = W / H < .8 ? 74 : W / H < 1.2 ? 66 : 58; const b = ren.getDrawingBufferSize(new T.Vector2()); if (fbt) fbt.dispose(); fbt = new T.FramebufferTexture(b.x, b.y); pu.uI.value = fbt; pu.uR.value.copy(b); const c = Math.max(6, Math.round((W < 700 ? 7 : 9) * dpr)); pu.uC.value.set(c, Math.round(c * 1.66)); };
+  addEventListener('resize', size); size();
+  let last = performance.now(), wind = 0, prevA = -9;
+  function frame(now) {
+    requestAnimationFrame(frame); const raw = now - last, dt = Math.min(.06, raw / 1000); last = now; if (document.hidden) return;
+    if (ready && raw < 400) { slow += (raw - slow) * .05; if (slow > 27 && quality > .55 && now - dropAt > 1500 && now - ready > 3000) { quality *= .82; dropAt = now; slow = 16; size(); } }
+    if (still) { cur = goal; px = tx = py = ty = 0; } else { const lim = 1.05 * dt; cur += cl((goal - cur) * (1 - Math.exp(-dt * 5)), -lim, lim); wind += dt; if (ready) U.uT.value += dt; }
+    U.uW.value = wind; ly += (gy - ly) * (1 - Math.exp(-dt * 7)); lp += (gp - lp) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - cur) > .03) { gy *= Math.exp(-dt * 2); gp *= Math.exp(-dt * 2); }
+    px += (tx - px) * (1 - Math.exp(-dt * 3)); py += (ty - py) * (1 - Math.exp(-dt * 3)); inset += (insetG - inset) * (still ? 1 : 1 - Math.exp(-dt * 5));
+    const a = where(cl(cur, 0, M)), walk = {x: a.x, y: 1.65, z: a.z, yaw: a.yaw + px * .12 + ly, pitch: .04 + a.p + py * .05 + lp};
+    fk = foc >= 0 ? Math.min(1, fk + dt / 1.25) : Math.max(0, fk - dt / 1); if (still) fk = foc >= 0 ? 1 : 0; const e = fk < .5 ? 4 * fk ** 3 : 1 - (-2 * fk + 2) ** 3 / 2;
+    if (foc >= 0) { const f = focusPose(foc); for (const k in pose) pose[k] = from[k] + (f[k] - from[k]) * e; } else if (fk > 0 && from) { for (const k in pose) pose[k] = walk[k] + (from[k] - walk[k]) * e; } else Object.assign(pose, walk);
+    const here = foc < 0 && goal > M - .5 && M - cur < .25 ? 'world' : 'home'; if (here !== place) arrive(here); if (place === 'world' && den) { pose.z = AQ + den.dist() + (M - cur) * 4.65; pose.x = px * .22; pose.yaw = px * .05; if (W / H < .8) pose.pitch = -.17; }
+    cam.position.set(pose.x, pose.y, pose.z); cam.rotation.set(pose.pitch, -pose.yaw, 0, 'YXZ'); if (inset > .002) cam.setViewOffset(W, H, W * inset / 2, 0, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix(); U.uE.value.copy(cam.position);
+    WORKS.forEach((w, i) => { const d = Math.hypot(pose.x - w.x, pose.z - w.z); w.u.uD.value = d; const g = d < (w.end ? 14 : 8.6) || foc === i ? 1 : 0; w.u.uK.value += (g - w.u.uK.value) * (still ? 1 : 1 - Math.exp(-dt * 1.8)); if (w.hang && !still) w.mesh.parent.rotation.z = Math.sin(wind * .6 + i) * .012; });
+    if (!still) { for (let i = 0; i < mist; i++) { mP[i * 3 + 1] += dt * .06; mP[i * 3] += Math.sin(wind * .4 + i) * dt * .05; if (mP[i * 3 + 1] > 6) mP[i * 3 + 1] = .4; } mG.attributes.position.needsUpdate = true; pane.offset.y += dt * .006; }
+    flies.forEach(f => { const {z, p} = f.userData, t = wind * .5 + p; f.position.set(Math.sin(t * 1.1) * 1.8, 1.9 + Math.sin(t * 2.3) * .5 + p * .06, z + Math.cos(t * .8) * 2); f.scale.set(.19 * (still ? 1 : .35 + .65 * Math.abs(Math.sin(wind * 9 + p))), .19, 1); });
+    frogs.forEach(f => { const u = wind - f.userData.frog.t; f.position.y = f.userData.frog.y + (u < .7 ? Math.sin(u / .7 * Math.PI) * .7 : 0); });
+    const A = near() - 1; if (A !== prevA) { prevA = A; card(A); map(A); document.body.classList.toggle('aqua', A >= N); } mark();
+    const inside = pose.z < Z1 - 1.2 && Math.cos(pose.yaw) > .45; if (den && pose.z < -28) den.tick(dt);
+    if (!inside || !den) ren.render(scene, cam);
+    if (den && pose.z < -28) { ren.autoClear = inside; ren.render(den.scene, cam); ren.autoClear = true; }
+    if (ascii) { ren.copyFramebufferToTexture(new T.Vector2(0, 0), fbt); ren.render(post, pc); }
+  }
+  function arrive(to) { place = to; $('#tip').hidden = true; view.className = ''; if (to === 'world') den.wake(); if (!open) document.querySelectorAll('nav button').forEach(b => b.dataset.go === to ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); try { history.replaceState(null, '', to === 'world' ? '#world' : '#greenhouse'); } catch (_) {} }
+
+  /* ----- floor plan: the arrow is you, dots are works, the notch is the moon gate ----- */
+  { const X = z => (Z0 - z).toFixed(2), Y = x => (x + HW).toFixed(2), D = HW * 2, B = HW - PATH, g = X(GZ);
+    let way = ''; for (let k = 0; k <= M * 6; k++) { const q = where(k / 6); way += (k ? 'L' : 'M') + X(q.z) + ' ' + Y(q.x); }
+    $('#map').innerHTML = `<rect class="bed" width="${L}" height="${B}"/><rect class="bed" y="${D - B}" width="${L}" height="${B}"/><rect class="wall" width="${L}" height="${D}" rx=".6"/><path class="tank" d="M${L + .9} 1.1H${L + 9.5}A5.5 5.5 0 0 1 ${L + 9.5} ${D - 1.1}H${L + .9}"/><path class="gate" d="M${L} ${HW - DOOR}V${HW + DOOR}" style="stroke:#0a201c;stroke-width:1.2"/><path class="gate" d="M${g} 0V${(HW - 2.35).toFixed(2)}M${g} ${(HW + 2.35).toFixed(2)}V${D}"/><path class="way" d="${way}"/>`
+      + WORKS.map((w, i) => `<g data-stop="${i + 1}" role="button" tabindex="0" aria-label="Walk to ${esc(w.title)}" transform="translate(${X(w.z)} ${Y(w.x)})"><title>${esc(w.title)}</title><rect class="hitbox" x="-2.6" y="-3.2" width="5.2" height="6.4"/><circle class="dot" r="1.05"/></g>`).join('') + `<g data-stop="${M}" role="button" tabindex="0" aria-label="Walk to the globe in the aquarium" transform="translate(${X(AQ)} ${HW})"><title>Aquarium and globe</title><rect class="hitbox" x="-3" y="-3.4" width="6" height="6.8"/><circle class="dot globe" r="1.7"/></g>` + '<path class="you" d="M2 0L-1.3 1.35L-.6 0L-1.3 -1.35Z"/>'; }
+  const youEl = $('#map .you'), dots = [...document.querySelectorAll('#map [data-stop]')];
+  function map(A) { dots.forEach(d => d.classList.toggle('on', +d.dataset.stop === A + 1)); }
+  function mark() { youEl.setAttribute('transform', `translate(${(Z0 - pose.z).toFixed(2)} ${(pose.x + HW).toFixed(2)}) rotate(${(pose.yaw * 57.2958).toFixed(1)})`); }
+  $('#map').addEventListener('click', e => { const b = e.target.closest('[data-stop]'); if (b) go(+b.dataset.stop); });
+  $('#map').addEventListener('keydown', e => { const b = e.target.closest('[data-stop]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(+b.dataset.stop); } });
+
+  const go = s => { goal = cl(s, 0, M); gy = gp = 0; if (Math.abs(goal - cur) > 2.5) cur = goal - Math.sign(goal - cur) * 1.6; };
+  $('#prev').onclick = () => go(near() - 1); $('#next').onclick = () => go(near() + 1);
+  $('#mode').onclick = e => { ascii = !ascii; e.target.setAttribute('aria-pressed', ascii); e.target.textContent = ascii ? 'Back to color' : 'See it all in ASCII'; };
+  /* ----- hands ----- */
+  const ray = new T.Raycaster(), v2 = new T.Vector2(); const hit = (x, y) => { v2.set(x / W * 2 - 1, 1 - y / H * 2); ray.setFromCamera(v2, cam); const h = ray.intersectObjects([...(den ? [den.ball] : []), ...WORKS.filter(w => w.mesh.visible).map(w => w.mesh), ...frogs, ...beds, path], false)[0]; if (!h || h.distance > 40) return null; const u = h.object.userData; if (u.door) return {k: 'door'}; return u.work !== undefined ? {k: 'work', i: u.work} : u.frog ? {k: 'frog', f: u.frog} : h.object === path ? {k: 'path', p: h.point} : {k: 'soil', p: h.point, d: h.distance}; };
+  const kinds = ['camellia', 'fern', 'monstera', 'bromeliad', 'banana']; let kn = 0;
+  function plant(x, z, k, s, quiet) { born = quiet || still ? 0 : U.uT.value / .8; const a = gn; PLANTS[k](x, .4, z, s); born = 0; for (const n of ['iP', 'iA', 'iC', 'iT']) { const t = quad.attributes[n]; t.updateRange = {offset: a * t.itemSize, count: (gn - a) * t.itemSize}; t.needsUpdate = true; } quad.instanceCount = gn; ren.shadowMap.needsUpdate = true; }
+  const KEY = 'space-garden'; let garden = []; try { garden = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {} garden = garden.filter(g => Array.isArray(g) && kinds.includes(g[2])).slice(-40);
+  if (garden.length) { garden.forEach(([x, z, k, s]) => PLANTS[k](+x, .4, +z, +s)); quad.instanceCount = gn; }
+  let down = null, moved = 0;
+  view.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY, ax: '', g: e.pointerType !== 'touch' || (place === 'world' && den.on(e))}; moved = 0; try { view.setPointerCapture(e.pointerId); } catch (_) {} });
+  view.addEventListener('pointermove', e => { if (place === 'world' && (!down || down.g)) return den.move(e); if (open && foc < 0) return; if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); if (foc >= 0) return; if (e.pointerType === 'touch') { if (!down.ax && moved > 8) down.ax = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; if (down.ax === 'y') goal = cl(goal - dy * .0075, 0, M); else if (down.ax === 'x') gy -= dx * .005; } else { gy -= dx * .004; gp = cl(gp + dy * .003, -.6, 1.1); } down.x = e.clientX; down.y = e.clientY; return; }
+    tx = e.clientX / W * 2 - 1; ty = 1 - e.clientY / H * 2; const h = hit(e.clientX, e.clientY); view.className = h ? h.k === 'work' || h.k === 'frog' || h.k === 'door' ? 'hit' : h.k === 'soil' && h.d < 14 ? 'plant' : '' : ''; });
+  addEventListener('pointerup', () => { setTimeout(() => down = null, 0); });
+  view.addEventListener('click', e => { if (moved > 8) return; if (place === 'world') return den && den.click(e); const h = hit(e.clientX, e.clientY); if (open) { h && h.k === 'work' ? show('work', h.i) : hide(); return; } if (!h) return;
+    if (h.k === 'door') go(M); else if (h.k === 'work') show('work', h.i); else if (h.k === 'frog') { h.f.t = wind; hint('ribbit'); } else if (h.k === 'soil' && h.d < 14) { if (gn > MAX - 900) return hint('The beds are full.'); const k = kinds[kn++ % kinds.length], s = +RR(.7, 1).toFixed(2), x = +h.p.x.toFixed(2), z = +h.p.z.toFixed(2); plant(x, z, k, s); garden.push([x, z, k, s]); garden = garden.slice(-40); try { localStorage.setItem(KEY, JSON.stringify(garden)); } catch (_) {} hint(`You planted a ${k}. It will be here next time you visit.`); }
+    else if (h.k === 'path') { let b = 0, bd = 1e9; stops.forEach((s, i) => { const d = Math.abs(s.z - h.p.z); if (d < bd) { bd = d; b = i; } }); go(b); } });
+  addEventListener('wheel', e => { if (place === 'world' && !panel.contains(e.target)) { const d = e.deltaY * (e.deltaMode ? 16 : 1) * .0018; if (open || d > 0 || !den.wide()) { e.preventDefault(); return den.zoom(-d); } } if (open) return; e.preventDefault(); goal = cl(goal + e.deltaY * (e.deltaMode ? 16 : 1) * .0024, Math.max(0, cur - 1.3), Math.min(M, cur + 1.3)); }, {passive: false});
+  addEventListener('keydown', e => { if (e.key === 'Escape') return hide(); if (e.target.matches && e.target.matches('input')) return; if (place === 'world' && !open && /^[-+=]$/.test(e.key)) return den.zoom(e.key === '-' ? .45 : -.45); if (open) { if (open === 'work' && foc >= 0 && /^Arrow(Left|Right)$/.test(e.key)) show('work', (foc + (e.key === 'ArrowRight' ? 1 : N - 1)) % N); return; } const k = {ArrowRight: 1, ArrowUp: 1, w: 1, PageDown: 1, ArrowLeft: -1, ArrowDown: -1, s: -1, PageUp: -1}[e.key]; if (k) { e.preventDefault(); go(near() + k); } else if (e.key === 'Home') go(0); else if (e.key === 'End') go(M); });
+  requestAnimationFrame(frame);
+  const fit = () => { const w = panel.offsetWidth / W; insetG = w > .9 ? 0 : w; };
+  let den = null;
+  /* =================== THE AQUARIUM: the last sector of the greenhouse, with the globe of pictures in it =================== */
+  const TW = touch ? 2048 : 4096, TH = TW / 2;
+  const trace = (g, l, w, h) => { g.beginPath(); for (const q of l.r) { for (let i = 0; i < q.length; i += 2) { const x = (q[i] + 180) / 360 * w, y = (90 - q[i + 1]) / 180 * h; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); } };
+  function paintGlobe() {
+    const c = document.createElement('canvas'); c.width = TW; c.height = TH; const g = c.getContext('2d'), k = TW / 4096, o = g.createLinearGradient(0, 0, 0, TH); o.addColorStop(0, '#58b9dd'); o.addColorStop(1, '#58b9dd'); g.fillStyle = o; g.fillRect(0, 0, TW, TH);
+    g.fillStyle = 'rgba(235,255,250,.34)'; g.font = `bold ${26 * k}px Helvetica,Arial,sans-serif`; for (let i = 0; i < 2600; i++) g.fillText(pick(['~', '~', '-', '°', '.']), R() * TW, TH * (.08 + .84 * R()));
+    g.strokeStyle = 'rgba(255,250,220,.4)'; g.lineWidth = 2 * k; for (let i = 0; i < 24; i++) { g.beginPath(); g.moveTo(i / 24 * TW, 0); g.lineTo(i / 24 * TW, TH); g.stroke(); } for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(0, i / 12 * TH); g.lineTo(TW, i / 12 * TH); g.stroke(); }
+    const t = document.createElement('canvas'); t.width = t.height = Math.round(256 * k); const h = t.getContext('2d'); h.fillStyle = 'rgba(11,42,28,.13)'; h.font = `bold ${17 * k}px Helvetica,Arial,sans-serif`; for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) h.fillText(pick(['#', '%', '&', '*', '+', '=', ':', 'o', 'x']), x * 16 * k, (y + .9) * 18.3 * k); const pat = g.createPattern(t, 'repeat');
+    const pal = ['#eaf6ea', '#a9dfc0', '#cfeccb', '#8fd0aa', '#dff2d4', '#a9dfc0', '#eaf6ea', '#bfe6c4']; g.lineJoin = 'round';
+    LANDS.forEach((l, i) => { trace(g, l, TW, TH); g.fillStyle = l.n === 'Antarctica' ? '#f4fbf2' : pal[(i * 5 + l.n.length) % 8]; g.fill('evenodd'); g.fillStyle = pat; g.fill('evenodd'); g.strokeStyle = '#1f6b41'; g.lineWidth = 2.4 * k; g.stroke(); });
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#0b2a1c'; g.strokeStyle = 'rgba(255,255,255,.9)';
+    LANDS.filter(l => l.a > 28 && l.n !== 'Antarctica').forEach(l => { const z = Math.max(15, Math.min(46, Math.sqrt(l.a) * 1.5)) * k, f = Math.min(2.2, 1 / Math.cos(l.c[1] * .01745)); g.save(); g.translate((l.c[0] + 180) / 360 * TW, (90 - l.c[1]) / 180 * TH); g.scale(f, 1); g.font = `bold ${z}px Helvetica,Arial,sans-serif`; g.lineWidth = z * .22; g.strokeText(l.n, 0, 0); g.fillText(l.n, 0, 0); g.restore(); });
+    const n = new T.CanvasTexture(c); n.anisotropy = 8; n.wrapS = T.RepeatWrapping; globeU.uI.value = n;
+  }
+  function aquarium() {
+    const top = new T.Scene(), den = new T.Group(), all = new T.Group(); top.add(den); den.position.z = AQ; den.add(all);
+    const RW = 7.4, CZ = 1.6, at = (a, r, y) => [Math.sin(a * .7) * r, y, CZ - Math.cos(a * .7) * r], time = {value: 0}, water = new T.Color('#2f8fb8').convertLinearToSRGB();
+    den.add(new T.HemisphereLight('#f4fff4', '#4d8a6a', 1.7)); const lamp = new T.PointLight('#ffffff', 12, 9, 1.8); lamp.position.set(0, 1.9, 1.3); den.add(lamp); const glow = new T.PointLight('#5fd0ff', 22, 12, 1.6); glow.position.set(0, 2.6, -3.6); den.add(glow);
+
+    /* the shell, and the tank you walk through to get in */
+    const shell = new T.MeshBasicMaterial({color: '#050f0d', side: T.DoubleSide}), sheet = (w, h, m, x, y, z, rx, ry) => { const q = new T.Mesh(new T.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0); all.add(q); return q; };
+    const strip = (pts, z0, z1, m) => { const P = [], I = []; pts.forEach((q, i) => { P.push(q[0], q[1], z0, q[0], q[1], z1); if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const q = new T.Mesh(g, m); all.add(q); return q; };
+    const hoop = Array.from({length: 49}, (_, i) => prof(i / 48));
+    strip(hoop, 8.45, -5.7, new T.ShaderMaterial({side: T.DoubleSide, uniforms: {uW: time}, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uW; varying vec3 p; void main(){ float h=clamp(p.y/7.,0.,1.); float s=sin(p.z*2.3+p.x*.9+uW*.22)*sin(p.z*1.1-p.x*1.4-uW*.15), k=sin(p.x*5.+sin(p.z*3.+uW*.7)*1.3)*sin(p.z*4.3+sin(p.x*3.4-uW*.6)*1.4); vec3 c=mix(vec3(.10,.50,.70),vec3(.40,.78,.90),smoothstep(.05,1.,h))+vec3(.22,.20,.12)*smoothstep(.15,1.,s)*(.25+h*.6)+vec3(.34)*smoothstep(.72,1.,k)*h*.6; gl_FragColor=vec4(c,1.); }'}));
+    const ribM = new T.MeshPhongMaterial({color: '#1f6b41', emissive: '#0b2a1c', specular: '#a9dfc0', shininess: 40}); for (let z = 8; z > -4; z -= 1.5) { const c = new T.CatmullRomCurve3(hoop.filter((_, i) => i % 2 === 0).map(q => new T.Vector3(q[0] * .985, q[1] - .05, z))); all.add(new T.Mesh(new T.TubeGeometry(c, 60, .07, 6), ribM)); }
+    for (const t of [.15, .24, .37, .5, .63, .76, .85]) { const q = prof(t), b = new T.Mesh(new T.BoxGeometry(.09, .09, 13.5), ribM); b.position.set(q[0] * .985, q[1] - .05, 1.7); all.add(b); }
+    sheet(40, 16, new T.ShaderMaterial({side: T.DoubleSide, uniforms: {uW: time}, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uW; varying vec3 p; void main(){ float y=p.y+8.; if(y<0.||(abs(p.x)<${DOOR}&&(y<1.5||length(vec2(p.x,y-1.5))<${DOOR}))) discard; if(!gl_FrontFacing){ vec2 g=fract(p.xy*1.6)-.5; gl_FragColor=vec4(mix(vec3(.663,.875,.753),vec3(.56,.816,.667),smoothstep(.30,.27,length(g))),1.); return; } float h=clamp(y/6.5,0.,1.), s=sin(p.x*2.6+y*.5+uW*.2)*sin(p.x*1.1-y*.3-uW*.13); vec3 c=mix(vec3(.08,.42,.60),vec3(.42,.80,.90),h*h)+vec3(.35)*smoothstep(.2,1.,s)*h*.6; gl_FragColor=vec4(c,1.); }`}), 0, 8, 8.5, 0, 0);
+    strip([[-DOOR, 0], ...Array.from({length: 25}, (_, i) => { const a = Math.PI * (1 - i / 24); return [DOOR * Math.cos(a), 1.5 + DOOR * Math.sin(a)]; }), [DOOR, 0]], 8.48, 9.42, new T.MeshBasicMaterial({color: '#c81e1e', side: T.DoubleSide}));
+
+    /* the water: light from above, moving shafts */
+    const back = new T.Mesh(new T.CylinderGeometry(13.2, 13.2, 9, 64, 1, true, Math.PI * .5, Math.PI), new T.ShaderMaterial({side: T.BackSide, uniforms: {uW: time}, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uW; varying vec3 p; void main(){ if(p.y<-2.4) discard; float a=atan(p.x,-p.z), y=clamp((p.y+3.)/6.,0.,1.); vec3 c=mix(vec3(.05,.34,.50),vec3(.20,.66,.84),smoothstep(0.,.8,y)); float s=sin(a*23.+p.y*.7+uW*.12)*sin(a*9.-p.y*.45-uW*.09); c+=vec3(.35,.4,.3)*smoothstep(.25,1.,s)*y*.6; c+=vec3(.6,.75,.6)*smoothstep(.86,1.05,y)*.6; gl_FragColor=vec4(c,1.); }`})); back.position.set(0, 2.4, CZ); all.add(back);
+
+    /* the long window, cut through a wall of stepped slats */
+    for (let k = 0; k < 5; k++) { const rr = RW + k * .11, m = new T.Mesh(new T.CylinderGeometry(rr, rr, 9, 96, 1, true, Math.PI * .42, Math.PI * 1.16), new T.ShaderMaterial({side: T.DoubleSide, uniforms: {uK: {value: k}}, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uK; varying vec3 p; void main(){ if(p.y<-2.65) discard; float s=atan(p.x,-p.z)*${RW.toFixed(1)}; vec2 q=vec2(max(abs(s)-2.75,0.),p.y+.25); float d=length(q)-(1.98-uK*.075); if(d<0.) discard; vec2 g=fract(vec2(s,p.y)*1.35)-.5; vec3 c=mix(vec3(.56,.816,.667),vec3(.663,.875,.753),step(.31,length(g))); float edge=smoothstep(.085,.06,d); c=mix(c,uK<.5?vec3(.784,.118,.118):mix(vec3(1.),vec3(.663,.875,.753),mod(uK,2.)),edge); c*=.9+.1*smoothstep(-2.6,1.6,p.y); gl_FragColor=vec4(c,1.); }`})); m.position.set(0, 2.65, CZ); all.add(m); }
+
+    { const bed = new T.Mesh(new T.RingGeometry(RW + .05, 13.2, 48, 1, 0, Math.PI).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: (() => { const t = tex(256, 256, g => { for (let i = 0; i < 1500; i++) { g.fillStyle = pick(['#ffffff', '#a9dfc0', '#ffffff', '#8fd0aa', '#ff9ccb', '#c81e1e']); g.beginPath(); g.arc(R() * 256, R() * 256, RR(3, 7), 0, 7); g.fill(); } }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(14, 14); return t; })()})); bed.position.set(0, .4, CZ); all.add(bed); }
+    /* everything that grows in here is typed too */
+    const keep = [gP, gA, gC, gT, gn, MAX, born]; MAX = touch ? 16000 : 34000; gP = new Float32Array(MAX * 3); gA = new Float32Array(MAX * 4); gC = new Float32Array(MAX * 3); gT = new Float32Array(MAX); gn = 0; born = 0; anywhere = true;
+    const dark = lam({color: '#1f6b3a'}), bark = lam({color: '#5a4630'}), HUES = [[['#b8f23c', '#d8ff5a', '#8fe03a'], ['#4fcf4a', '#35b85a'], ['#1f8f55', '#23755f']], [['#ffc4de', '#ff9ccb', '#ffd8ea'], ['#f472ae', '#e85f9f'], ['#a83a6c', '#8c2f5a']], [['#a9dfc0', '#cfeccb', '#8fd0aa'], ['#4fae7c', '#3d9a6a'], ['#1f6b41', '#175536']], [['#ff8f7a', '#ff6f5c', '#ffb0a0'], ['#d92626', '#c81e1e'], ['#7d0f0f', '#650c0c']]]; let hueN = 0; const fine = touch ? 1.45 : 1;
+    const mound = (a, r, y, rx, ry, rz, hot) => { const hue = HUES[[0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 1][hueN++ % 11]], [X, Y, Z] = at(a, r, y), b = new T.Mesh(new T.SphereGeometry(1, 18, 12), dark); b.scale.set(rx * .93, ry * .93, rz * .93); b.position.set(X, Y, Z); all.add(b); const n = Math.min(1100, 9.5 * (rx * ry + ry * rz + rx * rz) / (.034 * fine * fine)) / 3.2; for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, f = i * 2.39996, q = Math.sqrt(1 - v * v), dx = Math.cos(f) * q, dz = Math.sin(f) * q; if (dz < -.35) continue; const bump = 1 + .13 * Math.sin(dx * 7 + a * 9) * Math.sin(v * 8 + a * 5) + RR(-.03, .05), lit = v + RR(-.35, .35); put(X + dx * rx * bump, Y + v * ry * bump, Z + dz * rz * bump, pick(['&', '%', '*', '8', '"', 'Y', '#', ';', '{', '}']), .2 * fine, lit > .5 ? pick(hue[0]) : lit > -.15 ? pick(hue[1]) : pick(hue[2]), .22, 1); } };
+    mound(-.82, 9.4, 1.1, 1.5, 1.1, 1, 0); mound(-1.02, 9, 3.6, 1.7, .8, 1, 1); mound(-.62, 10.6, 4.35, 2, .6, 1, 1); mound(-.45, 10.4, .8, 1.9, .95, 1, 0); mound(-.12, 11.3, .75, 2.1, .9, 1, 1); mound(.24, 11, .9, 2, 1.25, 1, 0); mound(.5, 10.2, 2.1, 1.3, 1, .9, 0); mound(.6, 9.8, .7, 1.9, 1, 1, 1); mound(.86, 9.2, 1.5, 1.4, 1.2, 1, 0); mound(1.02, 9, 3.5, 1.6, .9, 1, 1); mound(.36, 11.6, 4.5, 2.2, .55, 1, 0);
+    const branch = (ps, w) => { const c = new T.CatmullRomCurve3(ps.map(p => new T.Vector3(...at(...p)))), m = new T.Mesh(new T.TubeGeometry(c, 40, w, 7), bark); all.add(m); for (let i = 0; i < 150 / fine; i++) { const p = c.getPoint(R()); put(p.x + RR(-.13, .13), p.y + RR(.02, .2), p.z + RR(-.05, .2), pick(['"', '*', 'y', '%', ';']), RR(.13, .2), pick(['#ff9ccb', '#d8ff5a', '#c81e1e']), .2); } };
+    branch([[-.98, 8.8, 3.4], [-.8, 9, 2.9], [-.62, 9.2, 3.1], [-.45, 9.4, 2.55], [-.3, 9.5, 2.7]], .1); branch([[-.7, 9.3, 2.9], [-.62, 9, 2.1], [-.5, 9, 1.5], [-.46, 8.9, .6]], .08); branch([[.98, 8.8, 3.2], [.8, 9, 2.7], [.62, 9.1, 3], [.42, 9.4, 2.7]], .09); branch([[.7, 9, 2.9], [.6, 8.9, 1.9], [.64, 8.8, .6]], .07);
+    for (let i = 0; i < 230 / fine; i++) { const a = RR(-1.05, 1.05), r = RR(8.1, 9.2), h = RR(.25, .95) * (Math.sin(a * 5) > .1 ? 1.5 : 1), c = pick([['#8fe03a', '#d8ff5a'], ['#35b85a', '#4fcf4a'], ['#f472ae', '#ffc4de'], ['#3d9a6a', '#a9dfc0']]), l = RR(-.25, .25); for (let t = 0; t < h; t += .13) { const [x, y, z] = at(a, r, .45 + t); put(x + l * t * t, y, z, l > .08 ? '/' : l < -.08 ? '\\' : '|', .16, pick(c), t * 1.2); } }
+    for (let i = 0; i < 150 / fine; i++) { const x = RR(1.75, 6.4) * (i % 2 ? 1 : -1), h = RR(.5, 1.9), c = pick([['#8fe03a', '#d8ff5a'], ['#f472ae', '#ffc4de'], ['#c81e1e', '#ff8f7a'], ['#35b85a', '#8fe03a']]), l = RR(-.12, .12); for (let t = 0; t < h; t += .14) put(x + Math.sin(t * 3 + i) * .06 + l * t, .5 + t, RR(8.75, 9.05), pick(['|', '{', '}', '(', ')', 'Y']), .17, pick(c), t); }
+    for (let i = 0; i < 170 / fine; i++) { const z = RR(-1, 8.2), h = RR(.5, 1.8), c = pick([['#8fe03a', '#d8ff5a'], ['#c81e1e', '#ff8f7a'], ['#f472ae', '#ffc4de']]); for (let t = 0; t < h; t += .14) put((i % 2 ? 1 : -1) * 6.35, .05 + t, z + Math.sin(t * 3 + i) * .06, pick(['|', '{', '}', '(', ')', 'Y']), .17, pick(c), t); }
+    for (const [a, r, k, q] of [[-.7, 8.6, 'monstera', .95], [-.3, 8.8, 'fern', 1.2], [.1, 8.7, 'bromeliad', 1.5], [.42, 8.6, 'monstera', .85], [.75, 8.6, 'fern', 1.3], [-.95, 8.5, 'fern', 1.2], [.2, 9.4, 'fern', 1.4]]) { const [x, y, z] = at(a, r, .4); PLANTS[k](x, y, z, q); }
+    const lq = new T.InstancedBufferGeometry(); lq.setAttribute('position', quad.getAttribute('position')); lq.setIndex(quad.getIndex()); for (const [n, a, k] of [['iP', gP, 3], ['iA', gA, 4], ['iC', gC, 3], ['iT', gT, 1]]) lq.setAttribute(n, new T.InstancedBufferAttribute(a.slice(0, gn * k), k)); lq.instanceCount = gn;
+    [gP, gA, gC, gT, gn, MAX, born] = keep; anywhere = false;
+    const lu = {uM: U.uM, uT: {value: 99}, uW: time, uAll: {value: 1}, uF: {value: water}, uE: {value: new T.Vector3()}}, lm = new T.Mesh(lq, new T.ShaderMaterial({uniforms: lu, side: T.DoubleSide, vertexShader: leafM.vertexShader, fragmentShader: leafM.fragmentShader.replace('.017))*.9', '.022))*.6').replace('float a=texture2D', 'float lift=1.55; float a=texture2D').replace('c=mix(c,uF', 'c=min(c*lift,vec3(1.)); c=mix(c,uF')})); lm.frustumCulled = false; all.add(lm);
+
+    /* fish: ><(((°> */
+    const kindsF = ['><(((°>', '><((*>', '><>', '>°>'], ft = tex(512, 512, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; kindsF.forEach((f, i) => { let z = 124; do { g.font = `bold ${z -= 4}px Helvetica,Arial,sans-serif`; } while (g.measureText(f).width > 440); const y = 64 + i * 128; g.strokeStyle = '#444'; g.lineWidth = 26; g.strokeText(f, 256, y); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 5; g.strokeText(f, 256, y); g.fillText(f, 256, y); }); }, false);
+    const fA = [], fB = [], fC = [], fD = [], GOLD = ['#ff7a1f', '#ff9a2e', '#ff5a1c', '#ffd23d', '#ffffff', '#ff3d22']; let fn = 0;
+    const fish = (x, y, z, dir, size, kind, amp, speed, c, ph = R() * 6.28) => { fA.push(x, y, z, dir); fB.push(size, kind, amp, speed); const h = new T.Color(c).getHexString(); fC.push(...[0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)); fD.push(ph); fn++; };
+    for (let i = 0; i < 34; i++) { const a = RR(-.95, .95), [x, y, z] = at(a, RR(7.9, 9), RR(1.3, 4)); fish(x, y, z, -a, RR(.42, .8), i % 3 ? 0 : 1, RR(.6, 1.6), RR(.1, .24), pick(GOLD)); }
+    for (let s = 0; s < 6; s++) { const a = RR(-.9, .9), r = RR(8.2, 9.6), y0 = RR(1.8, 3.8), sp = RR(.1, .18), ph = R() * 6, c = pick(['#ffd34d', '#c7f3ff', '#ff8a3a', '#ffffff']); for (let i = 0; i < 13; i++) { const [x, y, z] = at(a + RR(-.07, .07), r + RR(-.4, .4), y0 + RR(-.4, .4)); fish(x, y, z, -a, .2, 2, 2.2, sp, c, ph + RR(-.12, .12)); } }
+
+    for (let i = 0; i < 26; i++) fish(RR(2.6, 5.6) * (i % 2 ? 1 : -1), RR(1.4, 5.2), RR(8.7, 9), 0, RR(.34, .66), i % 3 ? 0 : 1, RR(.3, .75), RR(.1, .22), pick(GOLD)); for (let i = 0; i < 6; i++) fish(RR(-1, 1), RR(3.25, 5.8), 8.8, 0, RR(.4, .6), 0, RR(1.5, 3), RR(.08, .14), pick(GOLD));
+
+    for (let i = 0; i < 44; i++) { const t = RR(.1, .9), q = prof(t); fish(q[0] * .94, q[1] * .95, RR(-1.5, 7), Math.PI / 2 * (R() < .5 ? 1 : -1) + RR(-.5, .5), RR(.32, .7), i % 3 ? 0 : 1, RR(.5, 1.3), RR(.1, .22), pick(GOLD)); }
+
+    /* the market side: racks of neon tanks, and goldfish in bags */
+    const steelD = lam({color: '#f4fbf4'}), box = new T.BoxGeometry(1, 1, 1), slab = (p, m, x, y, z, a, b, c) => { const q = new T.Mesh(box, m); q.position.set(x, y, z); q.scale.set(a, b, c); p.add(q); return q; };
+    const tankM = (a, b) => new T.ShaderMaterial({uniforms: {a: {value: new T.Color(a).convertLinearToSRGB()}, b: {value: new T.Color(b).convertLinearToSRGB()}}, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 a,b; varying vec2 v; void main(){ vec3 c=mix(b,a,pow(v.y,1.4)); vec2 e=min(v,1.-v); c*=.55+.45*smoothstep(0.,.14,e.x); c+=vec3(.5)*smoothstep(.9,.93,v.y)*step(v.y,.95); gl_FragColor=vec4(c,1.); }'});
+    const tubes = ['#ffffff', '#ff9ccb', '#ffffff'].map(c => new T.MeshBasicMaterial({color: c})), waters = [['#58b9dd', '#3f9fc6'], ['#2f8fb8', '#22789e'], ['#58b9dd', '#3f9fc6'], ['#3f9e6d', '#2b8156']].map(w => tankM(...w)), rim = new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .8});
+    const ZH = '"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",SimHei,Helvetica,sans-serif';
+    const tagM = [['¥5', '#ffffff', '#c81e1e'], ['特价', '#c81e1e', '#ffffff'], ['¥12', '#ff9ccb', '#0b2a1c'], ['新到', '#c81e1e', '#ffffff']].map(([w, bg, fg]) => new T.MeshBasicMaterial({alphaTest: .5, side: T.DoubleSide, map: tex(192, 192, g => { g.translate(96, 96); g.beginPath(); for (let i = 0; i < 28; i++) { const q = i % 2 ? 74 : 94, a = i / 28 * 6.283; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fillStyle = bg; g.fill(); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${w.length > 2 || /\d/.test(w) ? 66 : 62}px ${ZH}`; g.fillText(w, 0, 5); })}));
+    /* lightbox signs */
+    const light = (w, bg, fg, up, x, y, z, ht, ry = 0) => { const n = [...w].length, cw = up ? 180 : 170 * n + 60, ch = up ? 170 * n + 50 : 200, sc = ht / ch, m = new T.MeshBasicMaterial({map: tex(cw, ch, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(13, 13, W - 26, H - 26); g.fillStyle = fg; g.strokeStyle = bg; g.lineWidth = 4; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 142px ${ZH}`; [...w].forEach((c, i) => { const X = up ? W / 2 : 30 + 170 * (i + .5), Y = up ? 25 + 170 * (i + .5) + 6 : H / 2 + 8; g.strokeText(c, X, Y); g.fillText(c, X, Y); }); })}), e = new T.MeshBasicMaterial({color: '#eaf6ea'}), b = new T.Mesh(new T.BoxGeometry(cw * sc, ht, .12), [e, e, e, e, m, m]); b.position.set(x, y, z); b.rotation.y = ry; all.add(b); return b; };
+    light('水族馆', '#c81e1e', '#ffffff', false, 0, 5.28, -3.4, .72); light('金鱼', '#ffffff', '#c81e1e', true, -2.45, 3.5, -2.9, 1.1, .3); light('热带鱼', '#ff9ccb', '#0b2a1c', true, 2.45, 3.45, -2.9, 1.35, -.3);
+    light('金鱼', '#ffffff', '#c81e1e', true, -2.12, 2.1, 9.62, 1.15); light('水族', '#c81e1e', '#ffffff', true, 2.12, 2.1, 9.62, 1.15);
+    /* the LED board */
+    const led = tex(768, 32, (g, W, H) => { g.fillStyle = '#0b2a1c'; g.fillRect(0, 0, W, H); g.font = `bold 25px ${ZH}`; g.textBaseline = 'middle'; let x = 8; for (const [w, c] of [['欢迎光临', '#ff5a4a'], ['★', '#ff9ccb'], ['新到金鱼', '#ff5a4a'], ['★', '#ff9ccb'], ['><(((°>', '#eaf6ea'], ['★', '#ff9ccb'], ['特价热带鱼', '#ff5a4a'], ['★', '#ff9ccb'], ['isa.vill', '#eaf6ea'], ['★', '#ff9ccb']]) { g.fillStyle = c; g.fillText(w, x, 17); x += g.measureText(w).width + 20; } }); led.wrapS = T.RepeatWrapping; led.magFilter = T.NearestFilter; led.repeat.x = .55;
+    { const b = new T.Mesh(new T.BoxGeometry(4.6, .42, .1), new T.MeshBasicMaterial({color: '#eaf6ea'})); b.position.set(0, 4.62, -3.45); all.add(b); const f = new T.Mesh(new T.PlaneGeometry(4.46, .33), new T.MeshBasicMaterial({map: led})); f.position.set(0, 4.62, -3.38); all.add(f); }
+    /* plastic stools with fishbowls, and lucky cats */
+    for (const [x, z, c, d] of [[-1.75, .1, '#d92626', '#ff9a2e'], [1.8, -.15, '#d92626', '#ff5a1c'], [-2.3, 6.1, '#ff9ccb', '#ffffff'], [2.3, 6.2, '#ff9ccb', '#ff3d22']]) { const m = new T.MeshPhongMaterial({color: c, specular: '#ffffff', shininess: 50}), g = new T.Group(), k = new T.Mesh(new T.CylinderGeometry(.2, .21, .05, 20), m); k.position.y = .47; g.add(k); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .785, l = new T.Mesh(new T.BoxGeometry(.07, .48, .07), m); l.position.set(Math.cos(a) * .19, .23, Math.sin(a) * .19); l.rotation.set(-Math.sin(a) * -.16, 0, Math.cos(a) * .16); g.add(l); } const w = new T.Mesh(new T.SphereGeometry(.19, 24, 16), new T.MeshPhongMaterial({color: '#9fe6ff', emissive: '#2a7ab0', transparent: true, opacity: .42, shininess: 120, specular: '#fff', depthWrite: false})); w.position.y = .67; w.renderOrder = 3; g.add(w); g.position.set(x, 0, z); all.add(g); fish(x, .66, z, 0, .2, 1, .05, .8, d); }
+    const catM = new T.MeshBasicMaterial({alphaTest: .4, side: T.DoubleSide, map: tex(384, 192, g => { g.font = 'bold 74px Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 26; for (const [t, y] of [['(=^.^=)/', 58], ['(  $  )', 134]]) { g.strokeStyle = '#ffffff'; g.strokeText(t, 192, y); } for (const [t, y] of [['(=^.^=)/', 58], ['(  $  )', 134]]) { g.fillStyle = '#c81e1e'; g.fillText(t, 192, y); } })});
+    for (const [x, y, z, k] of [[-3.55, 3.36, -1.35, .4], [-3.3, 3.36, 3.2, .8]]) { const q = new T.Mesh(new T.PlaneGeometry(.8, .4), catM); q.position.set(x, y, z); q.rotation.y = k; all.add(q); }
+    for (const [s, gx, gz, tn] of [[-1, 4.02, -1.55, .62], [1, 4.02, -1.55, .62], [-1, 3.75, 3.1, 1.1], [1, 3.75, 3.1, 1.1]]) { const g = new T.Group(); g.position.set(s * gx, 0, gz); g.rotation.y = -s * tn; all.add(g); const ry = -s * tn, cy = Math.cos(ry), sy = Math.sin(ry);
+      for (const x of [-1.12, 0, 1.12]) for (const z of [-.24, .24]) slab(g, steelD, x, 1.55, z, .045, 3.1, .045);
+      for (let j = 0; j < 4; j++) { const y = .22 + j * .72; slab(g, steelD, 0, y - .04, 0, 2.3, .05, .56); for (let i = 0; i < 2; i++) { const x = i ? .56 : -.56, k = (i + j * 3 + (s > 0 ? 1 : 0)) % 4; const f = new T.Mesh(new T.PlaneGeometry(1.02, .52), waters[k]); f.position.set(x, y + .26, .2); g.add(f); for (const [a, b, c, d] of [[0, .26, 1.03, .012], [0, -.26, 1.03, .012], [-.51, 0, .012, .52], [.51, 0, .012, .52]]) slab(g, rim, x + a, y + .26 + b, .21, c, d, .012); slab(g, tubes[(i + j + (s > 0 ? 1 : 0)) % 3], x, y + .575, .2, .98, .028, .03);
+          if ((i * 2 + j + gz) % 3 < 1.6) { const tg = new T.Mesh(new T.PlaneGeometry(.27, .27), tagM[(i + j * 2 + (s > 0 ? 1 : 0)) % 4]); tg.position.set(x + (i ? .4 : -.4), y + .09, .235); tg.rotation.z = RR(-.25, .25); g.add(tg); }
+          for (let n = 0; n < 7; n++) { const lx = x + RR(-.26, .26), lz = .235 + n * .002, big = (i + j) % 3 === 0; fish(gx * s + lx * cy + lz * sy, y + RR(.09, .4), gz - lx * sy + lz * cy, ry, big ? RR(.24, .32) : RR(.13, .19), big ? 1 : 2, RR(.08, .17), RR(.25, .6), pick(big ? GOLD : ['#ff7a1f', '#ffd34d', '#ffffff', '#ff4a2a'])); } } }
+      if (s > 0) { const l = new T.Mesh(new T.SphereGeometry(.27, 32, 20), globeM); l.position.set(-.5, 3.36, 0); l.rotation.y = 2; g.add(l); const l2 = l.clone(); l2.scale.setScalar(.8); l2.position.set(.35, 3.31, .05); l2.rotation.y = 4; g.add(l2); } }
+    const bagT = tex(256, 384, g => { const p = new Path2D('M108 44 C70 80 24 120 26 210 C26 320 62 366 128 368 C194 366 230 320 230 210 C232 120 186 80 148 44 Z'); g.fillStyle = 'rgba(200,245,240,.16)'; g.fill(p); g.save(); g.clip(p); const w = g.createLinearGradient(0, 190, 0, 370); w.addColorStop(0, 'rgba(88,185,221,.45)'); w.addColorStop(1, 'rgba(88,185,221,.45)'); g.fillStyle = w; g.fillRect(0, 186, 256, 200); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 184, 256, 4); g.restore(); g.strokeStyle = 'rgba(235,255,252,.8)'; g.lineWidth = 4; g.stroke(p); g.lineWidth = 7; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.moveTo(54, 170); g.quadraticCurveTo(40, 230, 62, 300); g.stroke(); g.fillStyle = 'rgba(235,255,252,.7)'; g.beginPath(); g.moveTo(108, 46); g.lineTo(84, 6); g.lineTo(172, 6); g.lineTo(148, 46); g.fill(); g.fillStyle = '#c81e1e'; g.fillRect(104, 38, 48, 12); });
+    const bagM = new T.MeshBasicMaterial({map: bagT, transparent: true, depthWrite: false, side: T.DoubleSide}); for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const x = s * (2.3 + (i % 2) * .34), y = 3.05 - Math.floor(i / 2) * .52 - (i % 2) * .2, z = .55 + (i % 2) * .12, b = new T.Mesh(new T.PlaneGeometry(.37, .55), bagM); b.position.set(x, y, z); b.rotation.y = -s * .3; b.renderOrder = 3; all.add(b); fish(x, y - .13, z + .02, -s * .3, .2, 1, .035, .7, pick(GOLD)); } for (const d of [0, .34]) slab(all, steelD, s * (2.3 + d), 2.5, .5 + d * .35, .008, 3.2, .008); }
+
+    const fg = new T.InstancedBufferGeometry(); fg.setAttribute('position', quad.getAttribute('position')); fg.setIndex(quad.getIndex()); for (const [n, a, k] of [['fA', fA, 4], ['fB', fB, 4], ['fC', fC, 3], ['fD', fD, 1]]) fg.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(a), k)); fg.instanceCount = fn;
+    const shoal = new T.Mesh(fg, new T.ShaderMaterial({side: T.DoubleSide, uniforms: {uI: {value: ft}, uW: time, uF: {value: water}}, vertexShader: `attribute vec4 fA,fB; attribute vec3 fC; attribute float fD; uniform float uW; varying vec2 v; varying vec3 c; varying float d; void main(){ float t=uW*fB.w*2.+fD, f=clamp(cos(t)*5.,-1.,1.); vec2 r=vec2(cos(fA.w),-sin(fA.w)); vec3 p=fA.xyz; p.xz+=r*(sin(t)*fB.z+position.x*fB.x*f); float wag=sin(uW*7.+fD*9.+position.x*5.)*(.5-position.x)*.07; p.y+=position.y*fB.x*.25+wag*fB.x+sin(t*1.7+fD)*min(.16,fB.z*.4); v=vec2(position.x+.5,1.-(fB.y+.5-position.y)/4.); c=fC; vec4 m=viewMatrix*modelMatrix*vec4(p,1.); d=-m.z; gl_Position=projectionMatrix*m; }`, fragmentShader: `uniform sampler2D uI; uniform vec3 uF; varying vec2 v; varying vec3 c; varying float d; void main(){ float a=texture2D(uI,v).r; if(a<.13) discard; vec3 o=mix(c*.26,c,smoothstep(.35,.7,a)); o=mix(o,uF,smoothstep(10.,22.,d)*.5); gl_FragColor=vec4(o,1.); }`})); shoal.frustumCulled = false; all.add(shoal);
+    const bn = 120, bp = new Float32Array(bn * 3), bs = []; for (let i = 0; i < bn; i++) { const [x, y, z] = at([-.55, .12, .5, -.2][i % 4] + RR(-.02, .02), 8.4, RR(.5, 4.5)); bp.set([x, y, z], i * 3); bs.push(RR(.3, .7)); } const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bp, 3)); const bub = new T.Points(bg, new T.PointsMaterial({map: tex(64, 64, g => { g.fillStyle = '#fff'; g.font = 'bold 56px Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.fillText('o', 32, 46); }), size: .13, transparent: true, depthWrite: false, color: '#dffff4', opacity: .8})); all.add(bub);
+
+    /* the globe on its stand */
+    const G = .82, GY = 1.62, st = stand(); all.add(st); const tilt = new T.Group(), spin = new T.Group(); tilt.position.y = GY; tilt.add(spin); all.add(tilt);
+    const ball = new T.Mesh(new T.SphereGeometry(G, 96, 64), globeM); spin.add(ball);
+    const oc = document.createElement('canvas'); oc.width = 2048; oc.height = 1024; const og = oc.getContext('2d'), ot = new T.CanvasTexture(oc); ot.anisotropy = 8; ot.colorSpace = T.SRGBColorSpace; const over = new T.Mesh(new T.SphereGeometry(G * 1.003, 96, 64), new T.MeshBasicMaterial({map: ot, transparent: true, depthWrite: false})); spin.add(over);
+    const brass = new T.Mesh(new T.TorusGeometry(G * 1.05, .016, 10, 120), new T.MeshPhongMaterial({color: '#eaf6ea', emissive: '#5f7f6c', specular: '#ffffff', shininess: 90})); brass.position.set(0, GY, 0); all.add(brass);
+    const halo = new T.Sprite(new T.SpriteMaterial({map: tex(256, 256, g => { const q = g.createRadialGradient(128, 128, 40, 128, 128, 128); q.addColorStop(0, 'rgba(255,255,255,.5)'); q.addColorStop(.5, 'rgba(190,240,225,.16)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }), transparent: true, depthWrite: false, blending: T.AdditiveBlending})); halo.scale.set(3.7, 3.7, 1); halo.position.set(0, GY, -.4); all.add(halo);
+    const pinG = new T.Group(); spin.add(pinG); const xyz = (lon, lat, r) => { const f = (lon + 180) * .0174533, t = (90 - lat) * .0174533; return new T.Vector3(-r * Math.cos(f) * Math.sin(t), r * Math.cos(t), r * Math.sin(f) * Math.sin(t)); }; const pinM = new T.MeshBasicMaterial({color: '#c81e1e'}), pinW = new T.MeshBasicMaterial({color: '#ffffff'});
+
+    /* a dark floor that mirrors it all */
+    const under = all.clone(); under.scale.y = -1; den.add(under); const fl = new T.Mesh(new T.PlaneGeometry(15, 15.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({transparent: true, opacity: .8, map: (() => { const t = tex(256, 256, g => { [['#f4fbf4', 0, 0], ['#a9dfc0', 128, 0], ['#a9dfc0', 0, 128], ['#f4fbf4', 128, 128]].forEach(([c, x, y]) => { g.fillStyle = c; g.fillRect(x, y, 128, 128); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.strokeRect(x, y, 128, 128); }); }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(11, 11.3); return t; })()})); fl.position.set(0, 0, 1.7); fl.renderOrder = -1; den.add(fl); let twin = null; { const i = all.children.indexOf(tilt); twin = under.children[i]; }
+
+    let lon = -84, lat = 14, vx = 0, vy = 0, dist = 3.25, distG = 3.25, aim = null, sel = null, hov = null, idle = 0, mx = 0, my = 0;
+    const rc = new T.Raycaster(), v = new T.Vector2();
+    const inside = (l, x, y) => { let c = false; l.r.forEach((q, k) => { const b = l.b[k]; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > y) !== (q[j + 1] > y) && x < (q[j] - q[i]) * (y - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; }); return c; };
+    const under2 = e => { v.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); rc.setFromCamera(v, cam); const h = rc.intersectObject(ball, false)[0]; if (!h) return null; const x = h.uv.x * 360 - 180, y = h.uv.y * 180 - 90; const has = new Set(PHOTOS.map(p => p.country)); let small = null, sd = .9 * dist / 3.25; for (const l of LANDS) if (l.a < 3 || has.has(l.n)) { const d = Math.hypot((l.c[0] - x) * Math.cos(y * .01745), l.c[1] - y) * (has.has(l.n) ? .5 : 1); if (d < sd) { sd = d; small = l; } } return small || LANDS.find(l => inside(l, x, y)) || null; };
+    const paint = () => { og.clearRect(0, 0, 2048, 1024); og.lineJoin = 'round'; const has = new Set(PHOTOS.map(p => p.country)); for (const l of LANDS) { const s = sel === l.n, h = hov === l.n, p = has.has(l.n); if (!s && !h && !p) continue; trace(og, l, 2048, 1024); og.fillStyle = s ? 'rgb(200,30,30)' : p ? 'rgb(214,72,66)' : 'rgba(255,255,255,.5)'; og.fill('evenodd'); og.strokeStyle = s || p ? '#ffffff' : '#fff'; og.lineWidth = s || h ? 4 : 2; og.stroke(); if ((s || h) && l.a < 6) { og.strokeStyle = '#c81e1e'; og.lineWidth = 3; og.beginPath(); og.ellipse((l.c[0] + 180) / 360 * 2048, (90 - l.c[1]) / 180 * 1024, 10 / Math.max(.3, Math.cos(l.c[1] * .01745)), 10, 0, 0, 7); og.stroke(); } } og.textAlign = 'center'; og.textBaseline = 'middle'; for (const l of LANDS) if (l.a > 28 && l.n !== 'Antarctica' && (sel === l.n || has.has(l.n))) { const z = Math.max(15, Math.min(46, Math.sqrt(l.a) * 1.5)) * .5; og.save(); og.translate((l.c[0] + 180) / 360 * 2048, (90 - l.c[1]) / 180 * 1024); og.scale(Math.min(2.2, 1 / Math.cos(l.c[1] * .01745)), 1); og.font = `bold ${z}px Helvetica,Arial,sans-serif`; og.strokeStyle = '#7d0f0f'; og.lineWidth = z * .3; const dy = has.has(l.n) ? -z * 1.15 : 0; og.strokeText(l.n, 0, dy); og.fillStyle = '#fff'; og.fillText(l.n, 0, dy); og.restore(); } ot.needsUpdate = true; };
+    const tip = $('#tip');
+    return {
+      lands() { paint(); },
+      pins() { pinG.clear(); const n = new Map(); PHOTOS.forEach(p => n.set(p.country, (n.get(p.country) || 0) + 1)); n.forEach((c, k) => { const l = LANDS.find(l => l.n === k); if (!l) return; const h = .07 + Math.min(.12, c * .008), a = xyz(...l.c, G), b = xyz(...l.c, G + h), s = new T.Mesh(new T.CylinderGeometry(.004, .004, h, 6), pinW); s.position.copy(a).add(b).multiplyScalar(.5); s.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().normalize()); const o = new T.Mesh(new T.SphereGeometry(.021, 14, 10), pinM); o.position.copy(b); pinG.add(s, o); }); paint(); },
+      select(n) { sel = n; const l = LANDS.find(l => l.n === n); if (l) { aim = [l.c[0], Math.max(-60, Math.min(60, l.c[1]))]; vx = vy = 0; distG = l.a < 3 ? 1.75 : l.a < 60 ? 2 : l.a < 400 ? 2.4 : 2.9; } else distG = 3.25; tip.hidden = true; hov = null; paint(); },
+      zoom(d) { distG = cl(distG + d, 1.45, 3.25); idle = 0; },
+      scene: top, ball, dist: () => dist, wide: () => distG > 3.2, wake() { idle = 0; hint(touch ? 'Drag to spin the globe. Tap a country to open it.' : 'Drag to spin the globe, scroll to zoom, click a country to open it.'); },
+      on(e) { v.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); rc.setFromCamera(v, cam); return rc.intersectObject(ball, false).length > 0; },
+      move(e) { idle = 0; mx = e.clientX / W * 2 - 1; my = 1 - e.clientY / H * 2; if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y, k = 78 * (dist - G) / H; moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY; aim = null; lon -= dx * k; lat = cl(lat + dy * k, -75, 75); vx = -dx * k * 22; vy = dy * k * 22; tip.hidden = true; view.className = ''; return; } if (e.pointerType === 'touch') return;
+        const l = under2(e), n = l ? l.n : null; if (n !== hov) { hov = n; paint(); } view.className = n ? 'hit' : ''; tip.hidden = !n; if (n) { tip.textContent = `${n}: ${many(n).toLowerCase()}`; tip.style.left = Math.min(e.clientX, W - 230) + 'px'; tip.style.top = Math.max(50, e.clientY) + 'px'; } },
+      click(e) { const l = under2(e); if (l) show('country', l.n); else if (open) hide(); },
+      tick(dt) {
+        time.value = wind; if (!still) led.offset.x += dt * .035; if (place !== 'world' && !sel) distG = 3.25; idle += dt; dist += (distG - dist) * (still ? 1 : 1 - Math.exp(-dt * 4));
+        if (aim) { let d = ((aim[0] - lon + 540) % 360 + 360) % 360 - 180; const k = still ? 1 : 1 - Math.exp(-dt * 4); lon += d * k; lat += (aim[1] - lat) * k; if (Math.abs(d) < .05 && Math.abs(aim[1] - lat) < .05) aim = null; } else if (!down) { lon += vx * dt; lat = cl(lat + vy * dt, -75, 75); vx *= Math.exp(-dt * 2.6); vy *= Math.exp(-dt * 2.6); if (!still && idle > 4 && !open && !hov) lon += dt * 2.2; }
+        spin.rotation.y = -(lon + 90) * .0174533; tilt.rotation.x = lat * .0174533; if (twin) { twin.rotation.x = tilt.rotation.x; twin.children[0].rotation.y = spin.rotation.y; }
+        if (!still) { for (let i = 0; i < bn; i++) { bp[i * 3 + 1] += bs[i] * dt; bp[i * 3] += Math.sin(wind * 3 + i) * dt * .04; if (bp[i * 3 + 1] > 4.6) bp[i * 3 + 1] = .5; } bg.attributes.position.needsUpdate = true; }
+        lu.uE.value.copy(cam.position);
+      }
+    };
+  }
+
+  den = aquarium(); try { ren.compile(den.scene, cam); } catch (_) {}
+  fetch('countries.json').then(r => r.json()).then(j => { LANDS = j; $('#lands').innerHTML = j.map(l => `<option value="${esc(l.n)}">`).join(''); LANDS.forEach(l => { l.b = l.r.map(q => { let a = 999, b = 999, c = -999, d = -999; for (let i = 0; i < q.length; i += 2) { a = Math.min(a, q[i]); c = Math.max(c, q[i]); b = Math.min(b, q[i + 1]); d = Math.max(d, q[i + 1]); } return [a, b, c, d]; }); });
+    setTimeout(() => { paintGlobe(); den.lands(); den.pins(); if (location.hash === '#world') go(M); }, 600); }).catch(e => console.warn('The map could not load.', e));
+  return {zoom(d) { den.zoom(d); }, pickLand(n) { den && den.select(n); }, pins() { den && den.pins(); }, go, focus(i) { fit(); from = {...pose}; const d = foc; foc = i; fk = 0; goal = cur = i + 1; gy = gp = ly = lp = 0; }, release(keep) { if (foc >= 0) { from = {...pose}; foc = -1; fk = 1; } if (keep) fit(); else insetG = 0; }, state: () => ({gn, calls: ren.info.render.calls, ready}), jump(s) { goal = cur = s; U.uT.value = 99; dropAt = 1e12; quality = 1; size(); }};
+}
+
+const flat = () => { document.body.classList.add('flat'); $('#load').classList.add('off'); $('#view').remove(); $('#panel').style.width = '100%'; show('works'); closeB.classList.add('gone'); };
+const fonts = document.fonts ? Promise.race([Promise.all([document.fonts.load('40px "Caesar Dressing"')]), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve();
+card(-1);
+fonts.catch(() => {}).then(() => { try { world = grow(); window.greenhouse = world; } catch (e) { console.error(e); flat(); } });
+}
+</script>
+</body>
+</html>
